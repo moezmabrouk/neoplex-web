@@ -37,6 +37,8 @@
   --accent:#d95a44;
   --ok:#2c9a68;
   --warm:#c98a00;
+  --chip-on-bg:#fff3d6;
+  --chip-on-line:#c98a00;
   color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -74,9 +76,10 @@ body.alarm #siren{opacity:1;animation:throb 1.1s ease-in-out infinite}
 button.chip{pointer-events:auto;border-color:var(--ink-soft)}
 button.chip svg{flex:none;color:var(--ink-soft)}
 button.chip::after{content:"›";color:var(--ink-soft);margin-left:-1px}
-button.chip.armed svg{color:var(--ok)}
 button.chip.alert{background:var(--accent);border-color:transparent;color:#22110d;animation:throb 1.1s ease-in-out infinite}
 button.chip.alert svg,button.chip.alert::after{color:#22110d}
+:root[data-mode="day"] .chip.on{background:var(--chip-on-bg);border-color:var(--chip-on-line)}
+:root[data-mode="day"] .chip.alert{border-color:var(--ink)}
 
 .dock{position:absolute;left:0;right:0;bottom:0;padding:0 16px 14px;display:flex;flex-direction:column;align-items:center;gap:9px;pointer-events:none;transition:opacity .25s}
 .dock.away{opacity:0}
@@ -178,7 +181,14 @@ input.ct::-moz-range-track{background:linear-gradient(90deg,#ffb872,#fff1e0,#dce
 .wxc b{display:flex;align-items:center;font-weight:500;font-size:13.5px;font-variant-numeric:tabular-nums}
 .wxc em{font-style:normal}
 .aqd{width:8px;height:8px;border-radius:50%;margin-right:6px;flex:none;background:var(--c)}
-.chip.wxoff{opacity:.55;filter:grayscale(1)}
+.chip.wxoff>:not(.wxa){opacity:.55;filter:grayscale(1)}   /* les alertes restent lisibles */
+.wxa{display:flex;gap:3px}
+.wxa:empty{display:none}
+.wxa i{width:auto;height:auto;padding:1px 5px;border-radius:6px;font-size:9px;font-style:normal;font-weight:600;line-height:1.3;text-transform:lowercase}
+.wxa i.warn{background:#f2a33a;color:#22110d}
+.wxa i.danger,.wxa i.crit{background:#c8321f;color:#fff}
+.wxa i.crit{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
 .sheet.is-wx{max-height:88vh}
 .wxhd{display:flex;align-items:center;gap:16px;margin-top:12px}
 .wxhd .wxi{display:grid;place-items:center;width:64px;height:64px;border-radius:20px;background:var(--track);flex:none}
@@ -194,6 +204,9 @@ input.ct::-moz-range-track{background:linear-gradient(90deg,#ffb872,#fff1e0,#dce
 .wxsrc{font-size:11px;opacity:.75}
 .ib.ok{color:var(--ok)}
 .ib.ko{color:var(--accent)}
+.ib.armed{color:var(--ok)}
+.ib.alert{color:var(--accent);border-color:currentColor;animation:throb 1.1s ease-in-out infinite}
+.tpv{flex:none;font-size:15px;font-variant-numeric:tabular-nums}
 .brand{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 .brandlogo{height:34px;width:auto;max-width:100%;display:block;object-fit:contain;object-position:left center}
 .brandsub{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);margin:0}
@@ -235,7 +248,7 @@ input.ct::-moz-range-track{background:linear-gradient(90deg,#ffb872,#fff1e0,#dce
 #nogl{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
 #nogl[hidden]{display:none}
 @media (max-width:380px){.brandlogo{height:28px}.brandsub{font-size:9.5px;letter-spacing:.1em}.tools{gap:6px}.ib{width:38px;height:38px}.chips{gap:4px}.chip{font-size:11.5px;gap:5px;padding:5px 8px 5px 6px}#chipPower i,button.chip::after{display:none}}
-@media (prefers-reduced-motion:reduce){.sheet,.sheet.open,.sw::after,.dock,.hint{transition:none}body.alarm #siren,button.chip.alert{animation:none}}
+@media (prefers-reduced-motion:reduce){.sheet,.sheet.open,.sw::after,.dock,.hint{transition:none}body.alarm #siren,button.chip.alert,.ib.alert,.wxa i.crit{animation:none}}
 </style>
 </head>
 <body>
@@ -250,15 +263,15 @@ input.ct::-moz-range-track{background:linear-gradient(90deg,#ffb872,#fff1e0,#dce
   </div>
   <div class="tools">
     <button class="ib" id="btnHa" aria-label="Connexion à Home Assistant"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
+    <button class="ib" id="chipAlarm" type="button" aria-label="Alarme"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 2.6v5.6c0 4.3-2.9 8-7 9.8-4.1-1.8-7-5.5-7-9.8V5.6z"/></svg></button>
     <button class="ib" id="btnDay" aria-label="Passer en ambiance jour"></button>
     <button class="ib" id="btnHome" aria-label="Recentrer la vue"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l7.5 4.3v8.4L12 20.5l-7.5-4.3V7.8z"/><path d="M12 12l7.3-4.1M12 12v8.3M12 12L4.7 7.9"/></svg></button>
     <button class="ib" id="btnList" aria-label="Configuration des équipements"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
   </div>
   <div class="chips" role="group" aria-label="État de l'appartement">
+    <button class="chip" id="chipWx" type="button" aria-label="Météo extérieure" hidden><span id="chipWxIco"></span><span id="chipWxTxt"></span><span id="wxAlerts" class="wxa"></span></button>
     <button class="chip" id="chipLights" type="button" aria-label="Lumières allumées"><i></i><span id="chipLightsTxt"></span></button>
-    <button class="chip" id="chipAlarm" type="button"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 2.6v5.6c0 4.3-2.9 8-7 9.8-4.1-1.8-7-5.5-7-9.8V5.6z"/></svg><span id="chipAlarmTxt"></span></button>
-    <span class="chip" id="chipTemp"><i></i><span id="chipTempTxt"></span></span>
-    <button class="chip" id="chipWx" type="button" aria-label="Météo extérieure" hidden><span id="chipWxIco"></span><span id="chipWxTxt"></span></button>
+    <button class="chip" id="chipTemp" type="button" aria-label="Températures"><i></i><span id="chipTempTxt"></span></button>
     <button class="chip" id="chipPower" type="button" aria-label="Consommation moyenne sur 7 jours" hidden><i></i><span id="chipPowerTxt"></span></button>
     <span class="chip" id="chipHa"><i></i><span id="chipHaTxt"></span></span>
   </div>
@@ -649,7 +662,7 @@ function haApply(st,bulk){
   ha.states[id]=st;
   if(wxWatch(id)){wxUpdate();if(id==='sun.sun')applyDayNight();return true;}   /* météo : weather.*, sun.sun, capteur UV */
   if(id===ALARM_ENTITY){haAlarm(st);return true;}
-  const list=byEntity[id];if(!list)return false;
+  const list=byEntity[id];if(!list)return ui.sel==='temps'&&isTempSensor(id);
   list.forEach(d=>haApplyDev(d,st,bulk));
   return true;
 }
@@ -1456,6 +1469,10 @@ function tvColor(t,src){
   const p=TVPAL[src]||TVPAL.TV,f=t*0.22,i=Math.floor(f)%p.length;
   return mix3(p[i],p[(i+1)%p.length],f-Math.floor(f));
 }
+/* renfort des éléments allumés en mode jour (1 = aucun) ; sans effet la nuit */
+const DAY_BOOST=1.6;
+const dayGain=()=>lerp(1,DAY_BOOST,dayCur);
+function saturate(c,k){const m=(c[0]+c[1]+c[2])/3;return c.map(x=>clamp(m+(x-m)*k,0,1));}
 const frameU={la:new Float32Array(NL*4),lb:new Float32Array(NL*3),lc:new Float32Array(NL*3),night:1};
 function step(dt,t){
   const k=RM?1:1-Math.exp(-dt*7),kd=RM?1:1-Math.exp(-dt*2.6);
@@ -1466,7 +1483,7 @@ function step(dt,t){
       const c=capsOf(d),lit=!d.pending&&s.on;
       v.level=lerp(v.level,lit?(c==='onoff'?1:s.bri/100):0,k);
       v.rgb=mix3(v.rgb,rgbf(c==='rgb'||c==='ct'||c==='rgbct'?s.rgb:WARM),k);
-      d.fx.emis=mix3(v.rgb,[1,1,1],0.15+0.3*v.level);d.fx.mix=clamp(v.level*8,0,1)*0.95;
+      d.fx.emis=saturate(mix3(v.rgb,[1,1,1],0.15+0.3*v.level),1+(dayGain()-1)*0.5);d.fx.mix=clamp(v.level*8,0,1)*0.95;
     }else if(d.kind==='tv'||d.kind==='speaker'||d.kind==='camera'||d.kind==='plug'){v.level=lerp(v.level,!d.pending&&isOn(d)?1:0,k);}
     else if(d.kind==='door'){v.open=lerp(v.open,s.open?1:0,RM?1:1-Math.exp(-dt*4.5));}
     else if(d.kind==='cover'){
@@ -1525,7 +1542,7 @@ function step(dt,t){
   dyn.doorCh.m=mTRS(1.5,0,-0.08,-byId.door_ch.v.open*1.25,1,1,1);
   dyn.doorBa.m=mTRS(1.72-byId.door_ba.v.open*0.68,0,0,0,1,1,1);
   /* lumières */
-  const boost=lerp(1,0.34,dayCur),la=frameU.la,lb=frameU.lb,lc=frameU.lc;
+  const boost=Math.min(1,lerp(1,0.34,dayCur)*dayGain()),la=frameU.la,lb=frameU.lb,lc=frameU.lc;
   LIGHTS.forEach((L,i)=>{
     const v=byId[L.dev].v,kk=Math.pow(v.level,0.75)*L.I*boost;
     la[i*4]=L.A[0];la[i*4+1]=L.A[1];la[i*4+2]=L.A[2];la[i*4+3]=L.R;
@@ -1571,7 +1588,22 @@ function wxUpdate(){
   const rp=Object.keys(S).filter(k=>WX_RAINP.test(k)).map(k=>wxNum(S[k].state)).filter(v=>v!=null);WX.rainChance=rp.length?rp[0]:null;
   const sa=S['sun.sun']&&S['sun.sun'].attributes||{};
   WX.sunAz=wxNum(sa.azimuth);WX.sunEl=wxNum(sa.elevation);
-  wxNormalize();
+  wxNormalize();wxBadges();
+}
+/* alertes météo actives, de la plus grave à la moins grave : [nom, niveau 1 à 3] */
+const WX_LVL=['','warn','danger','crit'];
+function wxAlerts(){
+  const lvl=(v,t)=>v==null?0:t.filter(x=>v>=x).length,raw=WX.demo?WX_DEMO[WX.demo][0]:WX.raw;
+  /* WX.rain est une intensité de rendu (0 à 1), pas des mm/h : on lit la mesure, sinon une forte pluie vaut le premier seuil */
+  const mm=WX.precip!=null&&!WX.demo?WX.precip:WX.rain>=1?2.5:0;
+  const storm=raw==='lightning-rainy'?1:raw==='lightning'?2:0;
+  return[['orage',storm&&WX.gust>=90?3:storm],['vent',lvl(WX.gust,[40,60,90])],['pluie',WX.snow?0:lvl(mm,[2.5,8,16])],['air',lvl(WX.aqi,[60,80,100])]]
+    .filter(a=>a[1]).sort((a,b)=>b[1]-a[1]);
+}
+function wxBadges(){
+  const al=wxAlerts(),e=$('#wxAlerts'),h=al.map(a=>'<i class="'+WX_LVL[a[1]]+'">'+a[0]+'</i>').join('');
+  if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h;measure();}   /* la rangée de pastilles peut passer à la ligne */
+  return al;
 }
 function wxNormalize(){
   const dm=WX.demo?WX_DEMO[WX.demo]:null,raw=dm?dm[0]:WX.raw,n=WX_NORM[raw]||[raw?'cloud':'',0,0];
@@ -1787,7 +1819,7 @@ function draw(t){
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   transp.forEach(drawItem);
 
-  const arr=[],gk=lerp(1,0.22,dayCur);
+  const arr=[],gk=Math.min(1,lerp(1,0.22,dayCur)*dayGain());
   GLOWS.forEach(G=>{
     const v=byId[G.dev].v,s=Math.pow(v.level,0.6)*G.k*gk;
     if(s>0.004)pushGlow(arr,G.A,G.B,G.r,[v.rgb[0]*s,v.rgb[1]*s,v.rgb[2]*s]);
@@ -2060,8 +2092,9 @@ function wxChip(){
   const k=wxIconKey(),ic=$('#chipWxIco');
   if(ic.dataset.k!==k){ic.dataset.k=k;ic.innerHTML='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+WXI[k]+'</svg>';}
   chip('chipWx',WX.off?'wxoff':'',wxTempTxt());
+  const al=wxBadges();
   e.setAttribute('aria-pressed',String(!WX.off));
-  e.setAttribute('aria-label','Météo : '+WX.label+', '+wxTempTxt()+'. Effet 3D '+(WX.off?'désactivé':'activé')+' : appui pour ouvrir la météo');
+  e.setAttribute('aria-label','Météo : '+WX.label+', '+wxTempTxt()+(al.length?'. Alertes : '+al.map(a=>a[0]).join(', '):'')+'. Effet 3D '+(WX.off?'désactivé':'activé')+' : appui pour ouvrir la météo');
 }
 function rowHTML(d){
   return'<li class="li"><button class="lib" id="li-'+d.id+'" data-act="open" data-id="'+d.id+'"><span class="badge" id="lb-'+d.id+'" style="--c:'+badgeColor(d)+'">'+ICON[d.kind]+'</span>'+
@@ -2388,13 +2421,47 @@ function powerHTML(){
     '<div class="bars" role="img" aria-label="Consommation par jour">'+w.days.map(x=>'<div class="bar" title="'+fr(x.kwh)+' kWh"><i style="height:calc((100% - 18px) * '+(x.kwh/max).toFixed(3)+')"></i><span>'+DAYS[new Date(x.t).getDay()]+'</span></div>').join('')+'</div>'+
     '<p class="note">Source : onglet Énergie de Home Assistant (Linky)</p>';
 }
+/* températures : un thermomètre non relié ou hors ligne n'a pas de valeur connue */
+function tempTxt(d){
+  const st=ha.states[d.ents[0]],v=st?parseFloat(st.state):ha.ready?NaN:air[d.zone];
+  return d.pending||!isFinite(v)?'—':fr(v)+' °C';
+}
+function isTempSensor(id){
+  const a=ha.states[id].attributes||{};
+  return domOf(id)==='sensor'&&(a.device_class==='temperature'||a.unit_of_measurement==='°C');
+}
+/* thermomètres du plan, puis capteurs de température de HA qui n'y sont pas déjà reliés */
+function tempsList(){
+  const ds=devices.filter(d=>d.kind==='thermo'),rk=x=>{const i=ROOM_ORDER.indexOf(x.room);return i<0?ROOM_ORDER.length:i;};
+  return ds.map(d=>({id:d.id,dev:d,name:d.name,room:d.room,val:tempTxt(d)}))
+    .concat(Object.keys(ha.states).filter(id=>isTempSensor(id)&&!ds.some(d=>d.ents.indexOf(id)>=0)).map(id=>{
+      const st=ha.states[id],v=parseFloat(st.state);
+      return{id,name:(st.attributes||{}).friendly_name||id,room:domOf(id),val:isFinite(v)?fr(v)+' °C':'—'};
+    }))
+    .sort((a,b)=>rk(a)-rk(b)||a.room.localeCompare(b.room,'fr')||a.name.localeCompare(b.name,'fr',{sensitivity:'base'}));
+}
+/* la feuille n'est reconstruite que si une ligne apparaît, disparaît, change de nom ou de disponibilité */
+let tempsSig='';
+function tempsSigOf(l){return l.map(x=>x.id+'|'+x.name+'|'+(x.val==='—')).join('\n');}
+function tempsHTML(){
+  const l=tempsList();tempsSig=tempsSigOf(l);
+  return'<div class="shd"><div class="ttl"><h2 id="sheetTitle">Températures</h2><p>'+l.length+' capteur'+(l.length>1?'s':'')+'</p></div>'+
+    '<button class="x" id="sheetClose" aria-label="Fermer" data-act="close">×</button></div>'+
+    (l.length?'':'<p class="note">Aucun thermomètre.</p>')+'<ul class="list">'+
+    l.map(x=>{
+      const tag=x.dev?'button':'div';   /* un simple capteur HA n'a pas de fiche */
+      return'<li class="li"'+(x.val==='—'?' style="opacity:.5"':'')+'><'+tag+' class="lib"'+(x.dev?' id="tl-'+x.id+'" data-act="open" data-id="'+x.id+'"':'')+
+        '><span class="badge" style="--c:'+(x.dev?badgeColor(x.dev):'var(--ink)')+'">'+ICON.thermo+'</span>'+
+        '<span class="txt"><b>'+esc(x.name)+'</b><small>'+esc(x.room)+'</small></span><span class="tpv" id="tp-'+esc(x.id)+'">'+x.val+'</span></'+tag+'></li>';
+    }).join('')+'</ul>';
+}
 function renderSheet(){
   if(!ui.sel)return;
   const keep=document.activeElement&&sheet.contains(document.activeElement)?document.activeElement.id:'';
   const cd=cfgDev(),nm=document.getElementById('cfgName'),typed=nm&&cfgUi.shown===ui.sel?nm.value:null;
   const dv=byId[ui.sel];
   if(ui.sel==='lights')lightsUi.sig=lightsSig();
-  sheetBody.innerHTML=ui.sel==='list'?listHTML():ui.sel==='lights'?lightsHTML():scnKey()?scnHTML():ui.sel==='power'?powerHTML():ui.sel==='alarm'?alarmHTML():ui.sel==='wx'?wxHTML():ui.sel==='add'?addHTML():cd?cfgHTML(cd):
+  sheetBody.innerHTML=ui.sel==='list'?listHTML():ui.sel==='lights'?lightsHTML():scnKey()?scnHTML():ui.sel==='power'?powerHTML():ui.sel==='temps'?tempsHTML():ui.sel==='alarm'?alarmHTML():ui.sel==='wx'?wxHTML():ui.sel==='add'?addHTML():cd?cfgHTML(cd):
     sheetHTML(dv)+(dv.pending?'':'<button class="btn" id="delDev" data-act="delAsk">Supprimer</button>');
   cfgUi.shown=ui.sel;
   /* un rafraîchissement ne doit pas effacer un nom en cours de saisie */
@@ -2407,6 +2474,7 @@ function syncSheet(){
   if(!ui.sel)return;
   if(ui.sel==='wx'){wxSync();return;}
   if(ui.sel==='add'||ui.sel==='power')return;
+  if(ui.sel==='temps'){const l=tempsList();if(tempsSigOf(l)!==tempsSig)renderSheet();else l.forEach(x=>setText('tp-'+x.id,x.val));return;}
   if(scnKey())return;
   /* lumières : la liste n'est reconstruite que si l'ensemble des lumières allumées change */
   if(ui.sel==='lights'){if(lightsSig()!==lightsUi.sig)renderSheet();return;}
@@ -2458,9 +2526,10 @@ function refreshChips(){
   const pw=!ha.cfg?power()+' W':ha.ready&&watt.data?Math.round(watt.data.w)+' W':'';
   $('#chipPower').hidden=!pw;
   chip('chipLights',n?'on':'',n===0?'Lumières éteintes':n===1?'1 lumière':n+' lumières');
-  chip('chipAlarm',st==='triggered'?'alert':st==='disarmed'||st==='unavailable'?'':'armed',vw<430&&(st==='armed_home'||st==='armed_away')?'Armée':AL[st]);
-  $('#chipAlarm').setAttribute('aria-label','Alarme : '+AL[st]+'. Ouvrir les réglages de l’alarme');
+  $('#chipAlarm').className='ib'+(st==='triggered'?' alert':st==='disarmed'||st==='unavailable'?'':' armed');
+  $('#chipAlarm').setAttribute('aria-label','Alarme : '+AL[st].toLowerCase()+'. Ouvrir les réglages de l’alarme');
   chip('chipTemp',heating(byId.rad_salon)?'on':'',fr(air.salon)+' °C');
+  $('#chipTemp').setAttribute('aria-label','Température du salon : '+fr(air.salon)+' °C. Ouvrir la liste des températures');
   if(pw)chip('chipPower','',pw);
   wxChip();
   scnRefresh();
@@ -2557,6 +2626,7 @@ window.neoplexBack=function(){if(hideDlg())return true;if(ui.sel){closeSheet();r
 window.addEventListener('contextmenu',e=>{if(!(e.target.closest&&e.target.closest('input')))e.preventDefault();});
 $('#btnList').addEventListener('click',()=>{if(ui.sel==='list')closeSheet();else openSheet('list');});
 $('#chipAlarm').addEventListener('click',()=>{if(ui.sel==='alarm')closeSheet();else openSheet('alarm');});
+$('#chipTemp').addEventListener('click',()=>{if(ui.sel==='temps')closeSheet();else openSheet('temps');});
 $('#chipLights').addEventListener('click',()=>{if(ui.sel==='lights')closeSheet();else openSheet('lights');});
 $('#chipPower').addEventListener('click',()=>{if(ui.sel==='power')closeSheet();else{wattFetch(false);openSheet('power');}});
 $('#chipWx').addEventListener('click',()=>{if(ui.sel==='wx')closeSheet();else openSheet('wx');});
