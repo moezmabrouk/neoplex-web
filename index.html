@@ -236,7 +236,7 @@ body.notif .ndot,.ndot.new{display:block}
 .ndis{width:auto;height:34px;margin:0;padding:0 12px;font-size:13px;flex:none}
 .tpv{flex:none;font-size:15px;font-variant-numeric:tabular-nums}
 .brand{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
-.brandlogo{height:34px;width:auto;max-width:100%;display:block;object-fit:contain;object-position:left center}
+.brandlogo{height:38px;width:auto;max-width:100%;display:block;object-fit:contain;object-position:left center}
 .brandsub{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);margin:0}
 .wxset{display:flex;align-items:center;gap:12px;margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--track)}
 .wxset span{flex:1;min-width:0;font-size:14px}
@@ -279,9 +279,30 @@ body.notif .ndot,.ndot.new{display:block}
 #nogl[hidden]{display:none}
 @media (max-width:380px){.brandlogo{height:28px}.brandsub{font-size:9.5px;letter-spacing:.1em}.tools{gap:6px}.ib{width:38px;height:38px}.chips{gap:4px}.chip{font-size:11.5px;gap:5px;padding:5px 8px 5px 6px}#chipPower i,button.chip::after{display:none}}
 @media (prefers-reduced-motion:reduce){.sheet,.sheet.open,.sw::after,.dock,.hint{transition:none}body.alarm #siren,button.chip.alert,.ib.alert,.wxa .crit svg{animation:none}}
+/* écran d'accueil : la sortie est en CSS, elle a lieu même si le script principal échoue */
+#boot{position:fixed;inset:0;background:#0A0A0B;z-index:9999;display:grid;place-items:center;animation:bootOut .55s ease 2.6s both}
+.bootlogo{position:relative;width:min(62vw,320px);animation:bootIn .42s cubic-bezier(.2,.8,.2,1) .12s both}
+.bootlogo img{display:block;width:100%;height:auto;aspect-ratio:944/270}
+.bootshine{position:absolute;inset:0;overflow:hidden;mix-blend-mode:screen;-webkit-mask:url(logo-intro.png) center/100% 100% no-repeat;mask:url(logo-intro.png) center/100% 100% no-repeat}
+.bootshine i{position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.9) 50%,transparent 60%);animation:bootShine 1.1s ease-in-out 1.04s both}
+.bootshine i+i{opacity:.45;animation-delay:1.34s}
+@keyframes bootIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+@keyframes bootShine{from{transform:translateX(-130%)}to{transform:translateX(130%)}}
+@keyframes bootOut{from{opacity:1}to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.bootlogo{animation:none}.bootshine{display:none}}
 </style>
 </head>
 <body>
+<div id="boot" aria-hidden="true"><div class="bootlogo"><img src="logo-intro.png" alt=""><div class="bootshine"><i></i><i></i></div></div></div>
+<script>
+/* une seule fois par lancement : ni au retour d'arrière-plan, ni après un rechargement interne */
+(function(){
+  const b=document.getElementById('boot');
+  try{if(sessionStorage.getItem('npxBoot')){b.remove();return;}sessionStorage.setItem('npxBoot','1');}catch(_){}
+  b.addEventListener('animationstart',e=>{if(e.target===b)b.style.pointerEvents='none';});
+  b.addEventListener('animationend',e=>{if(e.target===b)b.style.display='none';});
+})();
+</script>
 <canvas id="gl" tabindex="0" aria-label="Vue 3D de l'appartement. Flèches pour tourner, plus et moins pour zoomer. La liste des équipements est accessible par le bouton en haut."></canvas>
 <div id="labels" aria-hidden="true"></div>
 <div id="siren" aria-hidden="true"></div>
@@ -393,7 +414,7 @@ const devices=[
   {id:'salon',kind:'light',caps:'ct',name:'Lumière salon',room:'Salon',watts:12,spots:[[1.74,8.77]],mark:[1.74,1.6,8.77],hits:[[1.74,1.37,8.77]],s:{on:false,bri:70,k:3000,rgb:k2rgb(3000)}},
   {id:'lamp',kind:'light',caps:'rgb',masc:true,name:'Lampadaire',room:'Salon',entity:'light.lampadaire_2',watts:9,
    mark:[3.74,2.02,10.72],hits:[[3.74,1.45,10.72],[3.74,0.7,10.72]],s:{on:true,bri:60,rgb:WARM.slice()}},
-  {id:'tv',kind:'tv',name:'Télé',room:'Salon',entity:'media_player.tele',
+  {id:'tv',kind:'tv',name:'Télé',room:'Salon',entity:'media_player.tele',stEnt:'binary_sensor.tele_allumee',
    mark:[0.24,1.66,9.1],hits:[[0.25,0.9,9.1],[0.25,0.9,8.7],[0.25,0.9,9.5]],s:{on:true,source:'Netflix',vol:22}},
   {id:'arc',kind:'speaker',name:'Sonos Arc',room:'Salon',entity:'media_player.salon_salon',
    mark:[0.36,0.9,9.98],hits:[[0.36,0.43,9.4],[0.36,0.43,8.9]],s:{playing:true,vol:30}},
@@ -540,6 +561,7 @@ function applyCfg(){
     d.entity=d.ents.join(', ');
     d.pending=!d.ents.length;
     d.ents.forEach(e=>{(byEntity[e]=byEntity[e]||[]).push(d);});
+    if(d.stEnt&&d.ents.length)(byEntity[d.stEnt]=byEntity[d.stEnt]||[]).push(d);   /* capteur d'état : suivi, jamais commandé */
   });
 }
 applyCfg();
@@ -707,7 +729,10 @@ function haApplyDev(d,st,bulk){
   d.offline=d.ents.every(e=>d.est[e]&&d.est[e].gone);
   const anyOn=()=>d.ents.some(e=>d.est[e]&&d.est[e].on);
   if(d.kind==='tv'||d.kind==='speaker'){
-    s.on=v!=='off'&&!gone;s.playing=v==='playing';
+    const pw=d.kind==='tv'&&d.stEnt&&ha.states[d.stEnt];
+    s.on=pw?pw.state==='on':v!=='off'&&!gone;
+    if(id===d.stEnt)return;
+    s.playing=v==='playing';
     if(a.volume_level!=null)s.vol=Math.round(a.volume_level*100);
     if(a.source)s.source=a.source;
     if(a.source_list&&a.source_list.length)d.sources=a.source_list.slice(0,12);
