@@ -189,10 +189,9 @@ input.ct::-moz-range-track{background:linear-gradient(90deg,#ffb872,#fff1e0,#dce
 .chip.wxoff>:not(.wxa){opacity:.55;filter:grayscale(1)}   /* les alertes restent lisibles */
 .wxa{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 .wxa:empty,#chipWx[hidden]~.wxa{display:none}
-.wxa i{display:flex;align-items:center;gap:6px;height:26px;padding:5px 10px;border-radius:16px;background:rgba(255,255,255,0.07);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:11px;font-style:normal;font-weight:600;line-height:1;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
-.wxa i.warn{color:#f59e0b}
-.wxa i.danger{color:#ef4444}
-.wxa i.crit{color:#ef4444;animation:pulse 1s ease-in-out infinite}
+.wxa i{color:var(--ink);display:flex;align-items:center;gap:6px;height:26px;padding:5px 10px;border-radius:16px;background:rgba(255,255,255,0.07);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:11px;font-style:normal;font-weight:600;line-height:1;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.wxa svg{color:var(--c)}   /* seule l'icône porte la couleur du niveau */
+.wxa .crit svg{animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
 .sheet.is-wx{max-height:88vh}
 .wxhd{display:flex;align-items:center;gap:16px;margin-top:12px}
@@ -216,7 +215,7 @@ input.ct::-moz-range-track{background:linear-gradient(90deg,#ffb872,#fff1e0,#dce
 .io{position:absolute;top:100%;left:16px;right:16px;margin-top:10px;display:flex;justify-content:space-between;align-items:flex-start}
 .io .chip{position:relative;gap:8px;height:48px;padding:0 12px 0 6px;border:0;border-radius:16px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #chipTemp,#chipWx{background:rgba(255,255,255,0.07)}
-.io svg{width:44px;height:44px}
+.io svg{width:clamp(30px,9vw,44px);height:clamp(30px,9vw,44px)}
 #chipTemp.on svg{color:var(--warm)}   /* chauffage en marche */
 .iot{display:grid;gap:1px;text-align:left}
 /* alertes sous la rangée In / Out, hors mise en page */
@@ -226,7 +225,7 @@ input.ct::-moz-range-track{background:linear-gradient(90deg,#ffb872,#fff1e0,#dce
 .io .chip.wxoff>*{opacity:1;filter:none}
 .io .wxoff #chipWxIco{opacity:.55;filter:grayscale(1)}
 .iol{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:600;letter-spacing:.08em;line-height:1.2}
-.iov{font-size:19px;font-weight:400;line-height:1.2;white-space:nowrap}
+.iov{font-size:clamp(15px,3.6vw,19px);font-weight:400;line-height:1.2;white-space:nowrap}
 #chipWx{margin-left:auto}
 .ndot{display:none;width:9px;height:9px;border-radius:50%;background:#ff9a2e;flex:none}
 body.notif .ndot,.ndot.new{display:block}
@@ -279,7 +278,7 @@ body.notif .ndot,.ndot.new{display:block}
 #nogl{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
 #nogl[hidden]{display:none}
 @media (max-width:380px){.brandlogo{height:28px}.brandsub{font-size:9.5px;letter-spacing:.1em}.tools{gap:6px}.ib{width:38px;height:38px}.chips{gap:4px}.chip{font-size:11.5px;gap:5px;padding:5px 8px 5px 6px}#chipPower i,button.chip::after{display:none}}
-@media (prefers-reduced-motion:reduce){.sheet,.sheet.open,.sw::after,.dock,.hint{transition:none}body.alarm #siren,button.chip.alert,.ib.alert,.wxa i.crit{animation:none}}
+@media (prefers-reduced-motion:reduce){.sheet,.sheet.open,.sw::after,.dock,.hint{transition:none}body.alarm #siren,button.chip.alert,.ib.alert,.wxa .crit svg{animation:none}}
 </style>
 </head>
 <body>
@@ -290,7 +289,7 @@ body.notif .ndot,.ndot.new{display:block}
 <header class="top">
   <div class="brand">
     <img class="brandlogo" src="logo-neoplex.png" alt="Neoplex Systems">
-    <p class="brandsub">Appartement 71</p>
+    <p class="brandsub">Appartement 3023</p>
   </div>
   <div class="tools">
     <button class="ib" id="chipAlarm" type="button" aria-label="Alarme"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2l8 3v6.2c0 4.8-3.3 9-8 10.8-4.7-1.8-8-6-8-10.8V5z"/></svg></button>
@@ -697,7 +696,7 @@ function haApply(st,bulk){
   ha.states[id]=st;
   if(wxWatch(id)){wxUpdate();if(id==='sun.sun')applyDayNight();return true;}   /* météo : weather.*, sun.sun, capteur UV */
   if(id===ALARM_ENTITY){haAlarm(st);return true;}
-  const list=byEntity[id];if(!list)return ui.sel==='temps'&&isTempSensor(id);
+  const list=byEntity[id];if(!list)return ui.sel==='temps'&&(isTempSensor(id)||/_humidity$/.test(id));
   list.forEach(d=>haApplyDev(d,st,bulk));
   return true;
 }
@@ -718,6 +717,7 @@ function haApplyDev(d,st,bulk){
   if(d.kind==='cover'){
     /* moteur inversé (Tuya) : la position HA brute est retournée pour garder 0 = fermé, 100 = ouvert */
     if(!gone){const raw=(a.current_position!=null)?a.current_position:(v==='open'?100:0);s.pos=d.inv?100-raw:raw;}
+    if(d.mov&&(gone||(s.pos===d.mov.to&&v!=='opening'&&v!=='closing'))){clearTimeout(d.movT);d.mov=null;}
     return;
   }
   if(d.kind==='light'||d.kind==='plug'){
@@ -788,7 +788,7 @@ function haHub(service,d,data){
     d.last=name+' · '+(ha.ready?'envoi…':'en attente');
     haCall(dom,svc,sd,m=>{
       d.last=name+(m.success?' · ok':' · erreur : '+haErrTxt(m));
-      if(!m.success)haFlash(d.name+' : '+haErrTxt(m));
+      if(!m.success){d.mov=null;haFlash(d.name+' : '+haErrTxt(m));}
       refreshUI(true);
     },d.id+'|'+dom+'|'+svc);
   });
@@ -886,6 +886,7 @@ function hub(domain,service,d,data,fromScene){
   }else if(domain==='switch'){
     s.on=service==='turn_on';
   }else if(domain==='cover'){
+    clearTimeout(d.movT);d.mov=null;
     if(service==='set_cover_position')s.pos=data.position;
     else if(service==='open_cover')s.pos=100;
     else if(service==='close_cover')s.pos=0;
@@ -897,12 +898,12 @@ function hub(domain,service,d,data,fromScene){
   }
   if(!fromScene)setScene(null);
 }
-function isOn(d){return d.kind==='speaker'?!!d.s.playing:d.kind==='cover'?d.s.pos>0:!!d.s.on;}
+function isOn(d){return d.kind==='speaker'?!!d.s.playing:d.kind==='cover'?d.s.pos>=50:!!d.s.on;}
 function canToggle(d){return!d.pending&&(d.kind==='light'||d.kind==='plug'||d.kind==='tv'||d.kind==='speaker'||d.kind==='radiator'||d.kind==='climate'||d.kind==='cover'||camPowered(d));}
 /* caméra alimentée par une prise : pilotable si son entité est une lumière ou un interrupteur */
 function camPowered(d){return d.kind==='camera'&&!!d.ents&&d.ents.some(e=>{const m=domOf(e);return m==='light'||m==='switch';});}
 /* appui sur la maquette : ce qui bascule tout de suite (le chauffage et les capteurs ouvrent seulement leur fiche) */
-function tapToggles(d){return!d.pending&&!d.offline&&(d.kind==='light'||d.kind==='plug'||d.kind==='tv'||d.kind==='speaker');}
+function tapToggles(d){return!d.pending&&!d.offline&&(d.kind==='light'||d.kind==='plug'||d.kind==='tv'||d.kind==='speaker'||d.kind==='cover');}
 function toggleDev(d){
   const s=d.s;
   if(d.kind==='light')hub('light',s.on?'turn_off':'turn_on',d);
@@ -910,7 +911,13 @@ function toggleDev(d){
   else if(d.kind==='speaker')hub('media_player',s.playing?'media_pause':'media_play',d);
   else if(d.kind==='plug')hub('switch',s.on?'turn_off':'turn_on',d);
   else if(d.kind==='radiator'||d.kind==='climate')hub('climate','set_hvac_mode',d,{hvac_mode:s.on?'off':'heat'});
-  else if(d.kind==='cover')hub('cover',s.pos>0?'close_cover':'open_cover',d);
+  else if(d.kind==='cover'){
+    const close=s.pos>=50;
+    hub('cover',close?'close_cover':'open_cover',d);
+    /* « en cours » jusqu'à la position finale, une autre commande ou l'expiration */
+    d.mov={txt:close?'Fermeture en cours…':'Ouverture en cours…',to:close?0:100};
+    d.movT=setTimeout(()=>{d.mov=null;refreshUI(true);},ha.cfg?30000:1500);
+  }
   else if(camPowered(d))hub('switch',s.on?'turn_off':'turn_on',d);
 }
 function heating(d){return!d.pending&&d.s.on&&d.s.target>air[d.zone]+0.12;}
@@ -1514,7 +1521,7 @@ const frameU={la:new Float32Array(NL*4),lb:new Float32Array(NL*3),lc:new Float32
 /* ambiance intérieure : luminosité mesurée au balcon, neutralisée la nuit ; à défaut de capteur, hauteur du soleil */
 const LUX_ID='sensor.capteur_balcon_illuminance';
 /* lux → facteur, interpolé linéairement ; uDay est le facteur final, entre DAY_MIN et 1 */
-const LUX_PTS=[[0,0.3],[100,0.45],[300,0.6],[800,0.8],[1500,1]],DAY_MIN=0.3;
+const LUX_PTS=[[0,0.3],[100,0.45],[300,0.6],[800,0.8],[1500,1]],DAY_MIN=0.45;
 function luxFactor(lux){
   for(let i=1;i<LUX_PTS.length;i++){
     const a=LUX_PTS[i-1],b=LUX_PTS[i];
@@ -1526,7 +1533,7 @@ let uDay=1;
 function dayTarget(){
   const st=ha.states[LUX_ID],lux=st?wxNum(st.state):null,el=WX.sunEl;
   if(el==null)return ui.mode==='day'?1:DAY_MIN;   /* hors connexion */
-  return lux==null?lerp(DAY_MIN,1,wxSs(-6,12,el)):Math.max(DAY_MIN,luxFactor(lux)*wxSs(-6,4,el));
+  return Math.max(DAY_MIN,lux==null?lerp(0.3,1,wxSs(-6,12,el)):luxFactor(lux)*wxSs(-6,4,el));
 }
 function step(dt,t){
   uDay=lerp(uDay,dayTarget(),1-Math.exp(-dt*0.4));
@@ -1645,8 +1652,8 @@ function wxUpdate(){
   WX.sunAz=wxNum(sa.azimuth);WX.sunEl=wxNum(sa.elevation);
   wxNormalize();wxBadges();
 }
-/* alertes météo actives, de la plus grave à la moins grave : [nom, niveau 1 à 3, valeur] */
-const WX_LVL=['','warn','danger','crit'];
+/* alertes météo actives, de la plus grave à la moins grave : [nom, niveau 1 à 3, valeur, couleur] ; mêmes teintes que la fiche météo */
+const WX_LVL=['','#e3c440','#ef8d32','#e0503b'];
 function wxAlerts(){
   const lvl=(v,t)=>v==null?0:t.filter(x=>v>=x).length,raw=WX.demo?WX_DEMO[WX.demo][0]:WX.raw;
   /* WX.rain est une intensité de rendu (0 à 1), pas des mm/h : on lit la mesure, sinon une forte pluie vaut le premier seuil */
@@ -1654,12 +1661,12 @@ function wxAlerts(){
   const storm=raw==='lightning-rainy'?1:raw==='lightning'?2:0;
   return[['orage',storm&&WX.gust>=70?3:storm,WX.label],['vent',lvl(WX.gust,[30,50,70]),'rafales '+Math.round(WX.gust)+' km/h'],
     ['pluie',WX.snow?0:lvl(mm,[1,3,8]),WX.precip!=null&&!WX.demo?fr(WX.precip)+' mm':WX.label],['air',lvl(WX.aqi,[40,60,80]),'indice '+Math.round(WX.aqi)]]
-    .filter(a=>a[1]).sort((a,b)=>b[1]-a[1]);
+    .filter(a=>a[1]).map(a=>a.concat(a[0]==='air'?aqiInfo(WX.aqi)[1]:WX_LVL[a[1]])).sort((a,b)=>b[1]-a[1]);
 }
 function wxBadges(){
   const al=wxAlerts(),e=$('#wxAlerts'),ico={orage:WXI.storm,vent:WXT.wind,pluie:WXI.rain,air:WXT.air};
   const h=al.map(a=>{const n=a[0][0].toUpperCase()+a[0].slice(1);
-    return'<i class="'+WX_LVL[a[1]]+'" role="img" aria-label="'+n+' : '+a[2]+'">'+wxSvg(ico[a[0]],13,2.2)+n+'</i>';}).join('');
+    return'<i'+(a[1]===3?' class="crit"':'')+' style="--c:'+a[3]+'" role="img" aria-label="'+n+' : '+a[2]+'">'+wxSvg(ico[a[0]],13,2.2)+n+'</i>';}).join('');
   if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h;measure();}   /* la rangée de pastilles peut passer à la ligne */
   return al;
 }
@@ -1948,7 +1955,7 @@ function stateText(d){
     case'door':return(s.open?'Ouverte ':'Fermée ')+since(s.since);
     case'motion':return s.active?'Mouvement détecté':'Aucun mouvement';
     case'thermo':return fr(air[d.zone])+' °C';
-    case'cover':return s.pos<=0?'Fermé':s.pos>=100?'Ouvert':'Ouvert · '+s.pos+' %';
+    case'cover':return d.mov?d.mov.txt:s.pos<=0?'Fermé':s.pos>=100?'Ouvert':'Ouvert · '+s.pos+' %';
     default:return!s.on?'Arrêté':(heating(d)?'Chauffe':'Au repos')+' · '+fr(air[d.zone])+' °C';
   }
 }
@@ -2158,8 +2165,10 @@ function wxChip(){
   e.setAttribute('aria-pressed',String(!WX.off));
   e.setAttribute('aria-label','Météo : '+WX.label+', '+wxTempTxt()+(al.length?'. Alertes : '+al.map(a=>a[0]).join(', '):'')+'. Effet 3D '+(WX.off?'désactivé':'activé')+' : appui pour ouvrir la météo');
 }
+const COVER_TIP='Appui court : ouvrir/fermer · Appui long : position';
 function rowHTML(d){
-  return'<li class="li"><button class="lib" id="li-'+d.id+'" data-act="open" data-id="'+d.id+'"><span class="badge" id="lb-'+d.id+'" style="--c:'+badgeColor(d)+'">'+ICON[d.kind]+'</span>'+
+  const cv=d.kind==='cover'&&!d.pending;
+  return'<li class="li"><button class="lib" id="li-'+d.id+'"'+(cv?' title="'+COVER_TIP+'"':'')+' data-act="'+(cv?'cvtap':'open')+'" data-id="'+d.id+'"><span class="badge" id="lb-'+d.id+'" style="--c:'+badgeColor(d)+'">'+ICON[d.kind]+'</span>'+
     '<span class="txt"><b>'+esc(d.name)+'</b><small id="ls-'+d.id+'">'+stateText(d)+'</small></span>'+(d.pending?'<span class="tag">À relier</span>':'')+'</button>'+
     '<button class="gear" id="lg-'+d.id+'" aria-label="Configurer : '+esc(d.name)+'" data-act="cfg" data-id="'+d.id+'">'+ICON.gear+'</button>'+
     (canToggle(d)?'<button class="sw" id="lsw-'+d.id+'" role="switch" aria-checked="'+isOn(d)+'" aria-label="Allumer ou éteindre : '+esc(d.name)+'" data-act="qtoggle" data-id="'+d.id+'"></button>':'')+'</li>';
@@ -2500,29 +2509,35 @@ const TEMP_NAMES={'sensor.h5075_45cf_temperature':'Chambre parents'};
 function isGone(st){return!!st&&(st.state==='unavailable'||st.state==='unknown');}
 /* thermomètre du plan sans capteur : non relié, ou relié à une entité que Home Assistant ne connaît pas */
 function noSensor(d){return d.pending||(Object.keys(ha.states).length>0&&!d.ents.some(e=>ha.states[e]));}
+/* humidité du même capteur : même préfixe que la température, suffixe _humidity ; null si absente ou indisponible */
+function humOf(id){const st=ha.states[String(id).replace(/(_temperature)?$/,'_humidity')],v=st?parseFloat(st.state):NaN;return isFinite(v)?v:null;}
+function tempHumTxt(x){return x.val+(x.hum!=null?' · '+Math.round(x.hum)+' %':'');}
+/* moyenne affichée à partir de deux capteurs */
+function humAvg(l){const h=l.filter(x=>x.hum!=null);return h.length>1?Math.round(h.reduce((a,x)=>a+x.hum,0)/h.length)+' %':'';}
 /* thermomètres du plan, puis capteurs de température de HA qui n'y sont pas déjà reliés */
 function tempsList(){
   const ds=devices.filter(d=>d.kind==='thermo'&&!noSensor(d)),rk=x=>{const i=ROOM_ORDER.indexOf(x.room);return i<0?ROOM_ORDER.length:i;};
-  return ds.map(d=>({id:d.id,dev:d,name:TEMP_NAMES[d.ents[0]]||d.name,room:d.room,val:tempTxt(d),off:isGone(ha.states[d.ents[0]])}))
+  return ds.map(d=>({id:d.id,dev:d,name:TEMP_NAMES[d.ents[0]]||d.name,room:d.room,val:tempTxt(d),hum:humOf(d.ents[0]),off:isGone(ha.states[d.ents[0]])}))
     .concat(Object.keys(ha.states).filter(id=>isTempSensor(id)&&!ds.some(d=>d.ents.indexOf(id)>=0)).map(id=>{
       const st=ha.states[id],v=parseFloat(st.state);
-      return{id,name:TEMP_NAMES[id]||(st.attributes||{}).friendly_name||id,room:domOf(id),val:isFinite(v)?fr(v)+' °C':'—',off:isGone(st)};
+      return{id,name:TEMP_NAMES[id]||(st.attributes||{}).friendly_name||id,room:domOf(id),val:isFinite(v)?fr(v)+' °C':'—',hum:humOf(id),off:isGone(st)};
     }))
     .sort((a,b)=>rk(a)-rk(b)||a.room.localeCompare(b.room,'fr')||a.name.localeCompare(b.name,'fr',{sensitivity:'base'}));
 }
 /* la feuille n'est reconstruite que si une ligne apparaît, disparaît, change de nom ou de disponibilité */
 let tempsSig='';
-function tempsSigOf(l){return l.map(x=>x.id+'|'+x.name+'|'+(x.val==='—')+x.off).join('\n');}
+function tempsSigOf(l){return l.map(x=>x.id+'|'+x.name+'|'+(x.val==='—')+x.off+(x.hum==null)).join('\n');}
 function tempsHTML(){
-  const l=tempsList();tempsSig=tempsSigOf(l);
+  const l=tempsList(),avg=humAvg(l);tempsSig=tempsSigOf(l);
   return'<div class="shd"><div class="ttl"><h2 id="sheetTitle">Températures</h2><p>'+l.length+' capteur'+(l.length>1?'s':'')+'</p></div>'+
     '<button class="x" id="sheetClose" aria-label="Fermer" data-act="close">×</button></div>'+
     (l.length?'':'<p class="note">Aucun thermomètre.</p>')+'<ul class="list">'+
+    (avg?'<li class="li"><div class="lib"><span class="badge">'+svg(WXT.hum)+'</span><span class="txt"><b>Humidité moyenne</b></span><span class="tpv" id="tpHum">'+avg+'</span></div></li>':'')+
     l.map(x=>{
       const tag=x.dev?'button':'div';   /* un simple capteur HA n'a pas de fiche */
       return'<li class="li"'+(x.val==='—'&&!x.off?' style="opacity:.5"':'')+'><'+tag+' class="lib"'+(x.dev?' id="tl-'+x.id+'" data-act="open" data-id="'+x.id+'"':'')+
         '><span class="badge" style="--c:'+(x.dev?badgeColor(x.dev):'var(--ink)')+'">'+ICON.thermo+'</span>'+
-        '<span class="txt"><b>'+esc(x.name)+(x.off?'<span class="off-tag">déconnecté</span>':'')+'</b><small>'+esc(x.room)+'</small></span><span class="tpv" id="tp-'+esc(x.id)+'">'+x.val+'</span></'+tag+'></li>';
+        '<span class="txt"><b>'+esc(x.name)+(x.off?'<span class="off-tag">déconnecté</span>':'')+'</b><small>'+esc(x.room)+'</small></span><span class="tpv" id="tp-'+esc(x.id)+'">'+tempHumTxt(x)+'</span></'+tag+'></li>';
     }).join('')+'</ul>';
 }
 /* ---------- notifs : indisponibles, batteries faibles, notifications et historique 24 h ---------- */
@@ -2643,7 +2658,7 @@ function syncSheet(){
   if(!ui.sel)return;
   if(ui.sel==='wx'){wxSync();return;}
   if(ui.sel==='add'||ui.sel==='power')return;
-  if(ui.sel==='temps'){const l=tempsList();if(tempsSigOf(l)!==tempsSig)renderSheet();else l.forEach(x=>setText('tp-'+x.id,x.val));return;}
+  if(ui.sel==='temps'){const l=tempsList();if(tempsSigOf(l)!==tempsSig)renderSheet();else{l.forEach(x=>setText('tp-'+x.id,tempHumTxt(x)));setText('tpHum',humAvg(l));}return;}
   if(ui.sel==='notifs'){if(notifSig()!==notif.sig)renderSheet();return;}
   if(scnKey())return;
   /* lumières : la liste n'est reconstruite que si l'ensemble des lumières allumées change */
@@ -2736,6 +2751,11 @@ function closeSheet(){
 function act(name,el,live){
   if(name==='close'){closeSheet();return;}
   if(name==='wxTgl'){wxToggle();renderSheet();return;}
+  if(name==='cvtap'){
+    const c=byId[el.dataset.id];
+    if(tapToggles(c)){toggleDev(c);refreshUI(true);$('#live').textContent=c.name+' : '+stateText(c);return;}
+    name='open';   /* volet hors ligne : sa fiche */
+  }
   if(name==='open'){const o=byId[el.dataset.id];if(o&&o.pending){cfgUi.q='';openSheet('cfg:'+o.id);}else openSheet(el.dataset.id);return;}
   if(name==='qtoggle'){toggleDev(byId[el.dataset.id]);refreshUI(true);return;}
   if(name==='al'){setAlarm(el.dataset.v);return;}
@@ -2782,7 +2802,17 @@ function act(name,el,live){
   $('#live').textContent=d.name+' : '+stateText(d);
   refreshUI(live);
 }
-sheet.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&b.type!=='range')act(b.dataset.act,b,false);});
+/* volet dans la liste : appui long (≥ 500 ms) → fiche de position ; le clic qui suit est ignoré */
+let cvLp=null,cvDone=false;
+sheet.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('[data-act="cvtap"]');cvDone=false;clearTimeout(cvLp);
+  if(b)cvLp=setTimeout(()=>{cvDone=true;openSheet(b.dataset.id);},500);
+});
+['pointerup','pointerleave','pointercancel'].forEach(t=>sheet.addEventListener(t,()=>clearTimeout(cvLp)));
+sheet.addEventListener('click',e=>{
+  if(cvDone){cvDone=false;return;}
+  const b=e.target.closest('[data-act]');if(b&&b.type!=='range')act(b.dataset.act,b,false);
+});
 sheet.addEventListener('input',e=>{
   if(scnKey()&&e.target.id==='scnQ'){scnUi.q=e.target.value;const l=$('#scnCands');l.innerHTML=scnCandsHTML();l.scrollTop=0;return;}
   if(scnKey()&&e.target.id==='pillName'){pillNameInput(e.target.value);return;}
@@ -2858,6 +2888,7 @@ const HINT_TXT=COARSE?'Appui : allumer ou éteindre · appui long : réglages':'
 hint.textContent=HINT_TXT;
 /* pendant le placement d'un équipement, la consigne reste affichée */
 function hideHint(){if(!addUi.placing)hint.classList.add('gone');}
+function hintFlash(t){hint.textContent=t;hint.classList.remove('gone');clearTimeout(hint.t);hint.t=setTimeout(()=>{if(!addUi.placing){hint.textContent=HINT_TXT;hideHint();}},2500);}
 
 /* ---------- gestes ---------- */
 const ptr=new Map();let drag=null,pinch=null;
@@ -2870,7 +2901,7 @@ canvas.addEventListener('pointerdown',e=>{
 });
 canvas.addEventListener('pointermove',e=>{
   const p=ptr.get(e.pointerId);
-  if(!p){if(e.pointerType==='mouse')canvas.style.cursor=pick(e.clientX,e.clientY,26)?'pointer':'';return;}
+  if(!p){if(e.pointerType==='mouse'){const h=pick(e.clientX,e.clientY,26);canvas.style.cursor=h?'pointer':'';canvas.title=h&&h.kind==='cover'&&!h.pending?COVER_TIP:'';}return;}
   const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(ptr.size===1&&drag){
     if(!drag.moved&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>7){drag.moved=true;hideHint();}
@@ -2896,8 +2927,11 @@ function up(e){
       if(d){
         /* appui court : bascule seulement ; appui long (≥ 500 ms) : la fiche de réglages */
         if(held>=500){if(d.pending){cfgUi.q='';openSheet('cfg:'+d.id);}else openSheet(d.id);}
-        else if(tapToggles(d)){toggleDev(d);refreshUI(true);$('#live').textContent=d.name+' : '+stateText(d);}
-        else{hint.textContent=(COARSE?'Appui long':'Clic long')+' : réglages de '+d.name;hint.classList.remove('gone');clearTimeout(hint.t);hint.t=setTimeout(()=>{if(!addUi.placing){hint.textContent=HINT_TXT;hideHint();}},2500);}
+        else if(tapToggles(d)){
+          toggleDev(d);refreshUI(true);$('#live').textContent=d.name+' : '+stateText(d);
+          if(d.mov)hintFlash(d.name+' : '+d.mov.txt);
+        }
+        else hintFlash((COARSE?'Appui long':'Clic long')+' : réglages de '+d.name);
       }else if(ui.sel&&held<650)closeSheet();
     }
     drag=null;
