@@ -187,12 +187,12 @@ input.ct::-moz-range-track{background:linear-gradient(90deg,#ffb872,#fff1e0,#dce
 .wxc em{font-style:normal}
 .aqd{width:8px;height:8px;border-radius:50%;margin-right:6px;flex:none;background:var(--c)}
 .chip.wxoff>:not(.wxa){opacity:.55;filter:grayscale(1)}   /* les alertes restent lisibles */
-.wxa{display:flex;gap:3px}
-.wxa:empty{display:none}
-.wxa i{width:auto;height:auto;padding:1px 5px;border-radius:6px;font-size:9px;font-style:normal;font-weight:600;line-height:1.3;text-transform:lowercase}
-.wxa i.warn{background:#f2a33a;color:#22110d}
-.wxa i.danger,.wxa i.crit{background:#c8321f;color:#fff}
-.wxa i.crit{animation:pulse 1.2s ease-in-out infinite}
+.wxa{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.wxa:empty,#chipWx[hidden]~.wxa{display:none}
+.wxa i{display:flex;align-items:center;gap:4px;height:22px;padding:3px 9px;border-radius:999px;color:#fff;font-size:10px;font-style:normal;font-weight:600;line-height:1;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.wxa i.warn{background:#f59e0b}
+.wxa i.danger{background:#ef4444}
+.wxa i.crit{background:#ff1f1f;animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
 .sheet.is-wx{max-height:88vh}
 .wxhd{display:flex;align-items:center;gap:16px;margin-top:12px}
@@ -219,8 +219,9 @@ input.ct::-moz-range-track{background:linear-gradient(90deg,#ffb872,#fff1e0,#dce
 .io svg{width:44px;height:44px}
 #chipTemp.on svg{color:var(--warm)}   /* chauffage en marche */
 .iot{display:grid;gap:1px;text-align:left}
-/* alertes sous la carte : elles ne l'élargissent pas */
-#wxAlerts{position:absolute;top:100%;right:0;margin-top:5px}
+/* alertes au-dessus de la rangée In / Out, hors mise en page */
+#wxAlerts{position:absolute;bottom:calc(100% + 6px);right:0;max-width:100%}
+#wxAlerts svg{width:12px;height:12px;flex:none}
 .io .chip::after{content:none}
 .io .chip.wxoff>*{opacity:1;filter:none}
 .io .wxoff #chipWxIco{opacity:.55;filter:grayscale(1)}
@@ -304,7 +305,8 @@ body.notif .ndot,.ndot.new{display:block}
   </div>
   <div class="io" role="group" aria-label="Températures intérieure et extérieure">
     <button class="chip" id="chipTemp" type="button" aria-label="Températures"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a2.2 2.2 0 0 0-2.2 2.2v8a4 4 0 1 0 4.4 0v-8A2.2 2.2 0 0 0 12 3.5zM12 9.5v6.8"/></svg><span class="iot"><span class="iol" style="color:#f08a24">In</span><span class="iov"><span id="chipTempTxt"></span></span></span></button>
-    <button class="chip" id="chipWx" type="button" aria-label="Météo extérieure" hidden><span id="chipWxIco"></span><span class="iot"><span class="iol" style="color:#3d9bf0">Out</span><span class="iov"><span id="chipWxTxt"></span></span></span><span id="wxAlerts" class="wxa"></span></button>
+    <button class="chip" id="chipWx" type="button" aria-label="Météo extérieure" hidden><span id="chipWxIco"></span><span class="iot"><span class="iol" style="color:#3d9bf0">Out</span><span class="iov"><span id="chipWxTxt"></span></span></span></button>
+    <div id="wxAlerts" class="wxa" role="group" aria-label="Alertes météo"></div>
   </div>
 </header>
 
@@ -1643,18 +1645,21 @@ function wxUpdate(){
   WX.sunAz=wxNum(sa.azimuth);WX.sunEl=wxNum(sa.elevation);
   wxNormalize();wxBadges();
 }
-/* alertes météo actives, de la plus grave à la moins grave : [nom, niveau 1 à 3] */
+/* alertes météo actives, de la plus grave à la moins grave : [nom, niveau 1 à 3, valeur] */
 const WX_LVL=['','warn','danger','crit'];
 function wxAlerts(){
   const lvl=(v,t)=>v==null?0:t.filter(x=>v>=x).length,raw=WX.demo?WX_DEMO[WX.demo][0]:WX.raw;
   /* WX.rain est une intensité de rendu (0 à 1), pas des mm/h : on lit la mesure, sinon une forte pluie vaut le premier seuil */
-  const mm=WX.precip!=null&&!WX.demo?WX.precip:WX.rain>=1?2.5:0;
+  const mm=WX.precip!=null&&!WX.demo?WX.precip:WX.rain>=1?1:0;
   const storm=raw==='lightning-rainy'?1:raw==='lightning'?2:0;
-  return[['orage',storm&&WX.gust>=90?3:storm],['vent',lvl(WX.gust,[40,60,90])],['pluie',WX.snow?0:lvl(mm,[2.5,8,16])],['air',lvl(WX.aqi,[60,80,100])]]
+  return[['orage',storm&&WX.gust>=70?3:storm,WX.label],['vent',lvl(WX.gust,[30,50,70]),'rafales '+Math.round(WX.gust)+' km/h'],
+    ['pluie',WX.snow?0:lvl(mm,[1,3,8]),WX.precip!=null&&!WX.demo?fr(WX.precip)+' mm':WX.label],['air',lvl(WX.aqi,[40,60,80]),'indice '+Math.round(WX.aqi)]]
     .filter(a=>a[1]).sort((a,b)=>b[1]-a[1]);
 }
 function wxBadges(){
-  const al=wxAlerts(),e=$('#wxAlerts'),h=al.map(a=>'<i class="'+WX_LVL[a[1]]+'">'+a[0]+'</i>').join('');
+  const al=wxAlerts(),e=$('#wxAlerts'),ico={orage:WXI.storm,vent:WXT.wind,pluie:WXI.rain,air:WXT.air};
+  const h=al.map(a=>{const n=a[0][0].toUpperCase()+a[0].slice(1);
+    return'<i class="'+WX_LVL[a[1]]+'" role="img" aria-label="'+n+' : '+a[2]+'">'+wxSvg(ico[a[0]],12,2.2)+n+'</i>';}).join('');
   if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h;measure();}   /* la rangée de pastilles peut passer à la ligne */
   return al;
 }
