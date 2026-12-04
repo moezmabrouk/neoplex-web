@@ -1006,14 +1006,14 @@ const PREC='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\npr
 const VS_MAIN='attribute vec3 aPos;attribute vec3 aNor;attribute vec3 aCol;uniform mat4 uVP;uniform mat4 uModel;varying vec3 vW;varying vec3 vN;varying vec3 vC;void main(){vec4 w=uModel*vec4(aPos,1.0);vW=w.xyz;vN=(uModel*vec4(aNor,0.0)).xyz;vC=aCol;gl_Position=uVP*w;}';
 const FS_MAIN=PREC+[
 '#define NL '+NL,
-'uniform vec3 uSunDir;uniform vec3 uSunCol;uniform vec3 uFillDir;uniform vec3 uFillCol;uniform vec3 uAmbSky;uniform vec3 uAmbGnd;',
+'uniform vec3 uSunDir;uniform vec3 uSunCol;uniform vec3 uFillDir;uniform vec3 uFillCol;uniform vec3 uAmbSky;uniform vec3 uAmbGnd;uniform float uAmb;',
 'uniform vec3 uBgTop;uniform vec3 uBgBot;uniform float uH;',
 'uniform vec4 uLA[NL];uniform vec3 uLB[NL];uniform vec3 uLC[NL];',
 'uniform vec3 uTint;uniform vec3 uEmis;uniform float uEmisMix;uniform float uAlpha;',
 'varying vec3 vW;varying vec3 vN;varying vec3 vC;',
 'void main(){',
 ' vec3 n=normalize(vN);',
-' vec3 light=mix(uAmbGnd,uAmbSky,n.y*0.5+0.5)+uSunCol*max(dot(n,uSunDir),0.0)+uFillCol*max(dot(n,uFillDir),0.0);',
+' vec3 light=mix(uAmbGnd,uAmbSky,n.y*0.5+0.5)*uAmb+uSunCol*max(dot(n,uSunDir),0.0)+uFillCol*max(dot(n,uFillDir),0.0);',
 ' for(int i=0;i<NL;i++){',
 '  vec3 a=uLA[i].xyz;vec3 ab=uLB[i]-a;',
 '  float t=clamp(dot(vW-a,ab)/max(dot(ab,ab),0.0001),0.0,1.0);',
@@ -1197,6 +1197,8 @@ function buildStatic(){
   for(let i=0;i<10;i++){const y=-0.03-(i+1)*0.17,z=5.7+i*0.3;g.box(6.5,y-0.4,z,7.45,y,z+0.3,ST,STT);}
   g.box(6.5,-2.2,8.7,7.45,-1.9,9.75,ST,STT);
 
+  g.ext=g.a.length;   /* fin de l'extérieur (socle, escalier) : dessiné à part, hors ambiance intérieure */
+
   /* sols */
   tiles(g,0,0,3.05,3.4,3.05,3.4,[hex('#CDC1EA')]);
   tiles(g,3.05,0,6,3.4,2.95,3.4,[hex('#C0DAC3')]);
@@ -1313,8 +1315,13 @@ function buildStatic(){
 const opaque=[],transp=[];
 let P_MAIN,P_GLOW,P_BG,bufGlow,bufBg;
 const dyn={};
-function mesh(g){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(g.a),gl.STATIC_DRAW);return{b,n:g.a.length/9};}
-function item(m,o){const it=Object.assign({mesh:m,m:IDENT,tint:[1,1,1],emis:[0,0,0],mix:0,alpha:1,show:true},o||{});(it.alpha<1||it.blend?transp:opaque).push(it);return it;}
+/* géométrie contenue dans l'empreinte de l'appartement : elle suit l'ambiance intérieure */
+function inHome(a){
+  for(let i=0;i<a.length;i+=9)if(a[i]<-0.6||a[i]>6.6||a[i+1]>=3||a[i+2]<-1.4||a[i+2]>12.9)return false;
+  return true;
+}
+function mesh(g){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(g.a),gl.STATIC_DRAW);return{b,n:g.a.length/9,indoor:inHome(g.a)};}
+function item(m,o){const it=Object.assign({mesh:m,indoor:m.indoor,m:IDENT,tint:[1,1,1],emis:[0,0,0],mix:0,alpha:1,show:true},o||{});(it.alpha<1||it.blend?transp:opaque).push(it);return it;}
 
 /* un équipement non relié est dessiné en transparence : il change de liste de rendu quand on le relie */
 function setLayer(it,transparent){
@@ -1328,7 +1335,7 @@ function syncPending(){
   });
 }
 function initScene(){
-  P_MAIN=program(VS_MAIN,FS_MAIN,['uVP','uModel','uSunDir','uSunCol','uFillDir','uFillCol','uAmbSky','uAmbGnd','uBgTop','uBgBot','uH','uLA[0]','uLB[0]','uLC[0]','uTint','uEmis','uEmisMix','uAlpha']);
+  P_MAIN=program(VS_MAIN,FS_MAIN,['uVP','uModel','uSunDir','uSunCol','uFillDir','uFillCol','uAmbSky','uAmbGnd','uAmb','uBgTop','uBgBot','uH','uLA[0]','uLB[0]','uLC[0]','uTint','uEmis','uEmisMix','uAlpha']);
   P_GLOW=program(VS_GLOW,FS_GLOW,['uVP']);
   P_BG=program(VS_BG,FS_BG,['uBgTop','uBgBot','uH','uPx','uNight','uTime']);
   gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.enableVertexAttribArray(2);
@@ -1337,7 +1344,8 @@ function initScene(){
   const q=[];[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(p=>q.push(p[0],p[1],0,0,0,0,0,0,0));
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(q),gl.STATIC_DRAW);
 
-  item(mesh(buildStatic()));
+  const sta=buildStatic();
+  item(mesh({a:sta.a.slice(0,sta.ext)}));item(mesh({a:sta.a.slice(sta.ext)}));
   const W=[1,1,1],GREY=hex('#9AA3AB');
   /* luminaires */
   byId.led1.fx=item(mesh(new Geo().box(0.06,1.39,5.83,4.13,1.45,5.89,GREY).box(4.07,1.39,3.96,4.13,1.45,5.83,GREY)));
@@ -1501,7 +1509,16 @@ const DAY_BOOST=1.6;
 const dayGain=()=>lerp(1,DAY_BOOST,dayCur);
 function saturate(c,k){const m=(c[0]+c[1]+c[2])/3;return c.map(x=>clamp(m+(x-m)*k,0,1));}
 const frameU={la:new Float32Array(NL*4),lb:new Float32Array(NL*3),lc:new Float32Array(NL*3),night:1};
+/* ambiance intérieure : luminosité mesurée au balcon, neutralisée la nuit ; à défaut de capteur, hauteur du soleil */
+const LUX_ID='sensor.capteur_balcon_illuminance';
+let uDay=1;
+function dayTarget(){
+  const st=ha.states[LUX_ID],lux=st?wxNum(st.state):null,el=WX.sunEl;
+  if(el==null)return ui.mode==='day'?1:0;   /* hors connexion */
+  return lux==null?wxSs(-6,12,el):wxSs(25,450,lux)*wxSs(-6,4,el);
+}
 function step(dt,t){
+  uDay=lerp(uDay,dayTarget(),1-Math.exp(-dt*0.4));
   const k=RM?1:1-Math.exp(-dt*7),kd=RM?1:1-Math.exp(-dt*2.6);
   dayCur=lerp(dayCur,ui.mode==='day'?1:0,kd);
   devices.forEach((d,i)=>{
@@ -1801,6 +1818,7 @@ function drawItem(it){
   gl.uniformMatrix4fv(u.uModel,false,it.m);
   gl.uniform3fv(u.uTint,it.tint);gl.uniform3fv(u.uEmis,it.emis);
   gl.uniform1f(u.uEmisMix,it.mix);gl.uniform1f(u.uAlpha,it.alpha);
+  gl.uniform1f(u.uAmb,it.indoor?lerp(0.42,1,uDay):1);
   gl.drawArrays(gl.TRIANGLES,0,it.mesh.n);
 }
 function pushGlow(arr,A,B,r,c){
@@ -2908,7 +2926,7 @@ function start(saved){
     if(saved.alarm&&AL[saved.alarm]&&saved.alarm!=='triggered')alarm.state=saved.alarm;
   }
   applyDayNight();
-  dayCur=ui.mode==='day'?1:0;
+  dayCur=ui.mode==='day'?1:0;uDay=dayCur;
   wxInit();
   refreshChips();
   haConnect();
