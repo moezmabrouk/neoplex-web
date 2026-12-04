@@ -1013,7 +1013,7 @@ const FS_MAIN=PREC+[
 'varying vec3 vW;varying vec3 vN;varying vec3 vC;',
 'void main(){',
 ' vec3 n=normalize(vN);',
-' vec3 light=mix(uAmbGnd,uAmbSky,n.y*0.5+0.5)*uAmb+uSunCol*max(dot(n,uSunDir),0.0)+uFillCol*max(dot(n,uFillDir),0.0);',
+' vec3 light=(mix(uAmbGnd,uAmbSky,n.y*0.5+0.5)+uSunCol*max(dot(n,uSunDir),0.0)+uFillCol*max(dot(n,uFillDir),0.0))*uAmb;',
 ' for(int i=0;i<NL;i++){',
 '  vec3 a=uLA[i].xyz;vec3 ab=uLB[i]-a;',
 '  float t=clamp(dot(vW-a,ab)/max(dot(ab,ab),0.0001),0.0,1.0);',
@@ -1511,11 +1511,20 @@ function saturate(c,k){const m=(c[0]+c[1]+c[2])/3;return c.map(x=>clamp(m+(x-m)*
 const frameU={la:new Float32Array(NL*4),lb:new Float32Array(NL*3),lc:new Float32Array(NL*3),night:1};
 /* ambiance intérieure : luminosité mesurée au balcon, neutralisée la nuit ; à défaut de capteur, hauteur du soleil */
 const LUX_ID='sensor.capteur_balcon_illuminance';
+/* lux → facteur, interpolé linéairement ; uDay est le facteur final, entre DAY_MIN et 1 */
+const LUX_PTS=[[0,0.3],[100,0.45],[300,0.6],[800,0.8],[1500,1]],DAY_MIN=0.3;
+function luxFactor(lux){
+  for(let i=1;i<LUX_PTS.length;i++){
+    const a=LUX_PTS[i-1],b=LUX_PTS[i];
+    if(lux<b[0])return lerp(a[1],b[1],clamp((lux-a[0])/(b[0]-a[0]),0,1));
+  }
+  return 1;
+}
 let uDay=1;
 function dayTarget(){
   const st=ha.states[LUX_ID],lux=st?wxNum(st.state):null,el=WX.sunEl;
-  if(el==null)return ui.mode==='day'?1:0;   /* hors connexion */
-  return lux==null?wxSs(-6,12,el):wxSs(25,450,lux)*wxSs(-6,4,el);
+  if(el==null)return ui.mode==='day'?1:DAY_MIN;   /* hors connexion */
+  return lux==null?lerp(DAY_MIN,1,wxSs(-6,12,el)):Math.max(DAY_MIN,luxFactor(lux)*wxSs(-6,4,el));
 }
 function step(dt,t){
   uDay=lerp(uDay,dayTarget(),1-Math.exp(-dt*0.4));
@@ -1820,7 +1829,7 @@ function drawItem(it){
   gl.uniformMatrix4fv(u.uModel,false,it.m);
   gl.uniform3fv(u.uTint,it.tint);gl.uniform3fv(u.uEmis,it.emis);
   gl.uniform1f(u.uEmisMix,it.mix);gl.uniform1f(u.uAlpha,it.alpha);
-  gl.uniform1f(u.uAmb,it.indoor?lerp(0.42,1,uDay):1);
+  gl.uniform1f(u.uAmb,it.indoor?uDay:1);
   gl.drawArrays(gl.TRIANGLES,0,it.mesh.n);
 }
 function pushGlow(arr,A,B,r,c){
@@ -2929,7 +2938,7 @@ function start(saved){
     if(saved.alarm&&AL[saved.alarm]&&saved.alarm!=='triggered')alarm.state=saved.alarm;
   }
   applyDayNight();
-  dayCur=ui.mode==='day'?1:0;uDay=dayCur;
+  dayCur=ui.mode==='day'?1:0;uDay=lerp(DAY_MIN,1,dayCur);
   wxInit();
   refreshChips();
   haConnect();
