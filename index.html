@@ -422,7 +422,7 @@ const devices=[
    s:{on:false,bri:60,k:3000,rgb:k2rgb(3000)}},
   {id:'door_en',kind:'door',name:'Porte d’entrée',room:'Entrée',entity:'binary_sensor.capteur_porte_entree_contact',
    mark:[6.34,1.28,4.92],hits:[[6.34,0.5,4.92],[6.34,0.83,5.46]],s:{open:false,since:T0-132*60000,batt:78}},
-  motion('mo_entree','Détecteur entrée','Entrée','binary_sensor.mouvement_entree',[5.88,1.3,3.84],[5.88,0.86,3.84],[5.35,4.55],14,81),
+  motion('mo_entree','Détecteur entrée','Entrée','binary_sensor.capteur_porte_occupancy',[5.88,1.3,3.84],[5.88,0.86,3.84],[5.35,4.55],14,81),
   /* couloir */
   /* les deux spots du couloir forment un seul équipement, relié à deux entités */
   {id:'couloir',kind:'light',caps:'ct',name:'LED couloir',room:'Couloir',entity:'light.led1_couloir,light.led2_couloir',watts:10,spots:[[3.54,4.16],[2.79,4.15]],
@@ -456,7 +456,7 @@ const devices=[
    mark:[5.15,1.05,11.62],hits:[[5.15,0.5,11.62]],s:{pos:0}}
 ];
 /* entité Home Assistant inconnue d'origine : à relier depuis le menu de configuration */
-devices.forEach(d=>{if(/^(mo_entree|th_joud|thermostat|rad_.+)$/.test(d.id))d.entity='';});
+devices.forEach(d=>{if(/^(th_joud|thermostat|rad_.+)$/.test(d.id))d.entity='';});
 /* ---------- équipements ajoutés ou supprimés depuis l'application ---------- */
 const ROOM_ORDER=['Salle à manger','Salon','Cuisine','Entrée','Couloir','Chambre parents','Chambre Joud','Salle de bain'];
 const CUSTOM_KEY='neoplex.custom';
@@ -1521,7 +1521,7 @@ const frameU={la:new Float32Array(NL*4),lb:new Float32Array(NL*3),lc:new Float32
 /* ambiance intérieure : luminosité mesurée au balcon, neutralisée la nuit ; à défaut de capteur, hauteur du soleil */
 const LUX_ID='sensor.capteur_balcon_illuminance';
 /* lux → facteur, interpolé linéairement ; uDay est le facteur final, entre DAY_MIN et 1 */
-const LUX_PTS=[[0,0.3],[100,0.45],[300,0.6],[800,0.8],[1500,1]],DAY_MIN=0.45;
+const LUX_PTS=[[0,0.3],[100,0.45],[300,0.6],[800,0.8],[1500,1]],DAY_MIN=0.55;
 function luxFactor(lux){
   for(let i=1;i<LUX_PTS.length;i++){
     const a=LUX_PTS[i-1],b=LUX_PTS[i];
