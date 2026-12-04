@@ -236,7 +236,9 @@ body.notif .ndot,.ndot.new{display:block}
 .ndis{width:auto;height:34px;margin:0;padding:0 12px;font-size:13px;flex:none}
 .tpv{flex:none;font-size:15px;font-variant-numeric:tabular-nums}
 .brand{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
-.brandlogo{height:38px;width:auto;max-width:100%;display:block;object-fit:contain;object-position:left center}
+.brandlogo{height:38px;width:auto;max-width:100%;display:block;object-fit:contain;object-position:left center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+/* logo détouré : sur fond clair, on assombrit les métaux pour rester lisible */
+[data-mode="day"] .brandlogo{filter:brightness(.55) contrast(1.15) drop-shadow(0 1px 1px rgba(255,255,255,.5))}
 .brandsub{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);margin:0}
 .wxset{display:flex;align-items:center;gap:12px;margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--track)}
 .wxset span{flex:1;min-width:0;font-size:14px}
