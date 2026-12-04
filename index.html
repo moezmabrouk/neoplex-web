@@ -189,10 +189,10 @@ input.ct::-moz-range-track{background:linear-gradient(90deg,#ffb872,#fff1e0,#dce
 .chip.wxoff>:not(.wxa){opacity:.55;filter:grayscale(1)}   /* les alertes restent lisibles */
 .wxa{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 .wxa:empty,#chipWx[hidden]~.wxa{display:none}
-.wxa i{display:flex;align-items:center;gap:4px;height:22px;padding:3px 9px;border-radius:999px;color:#fff;font-size:10px;font-style:normal;font-weight:600;line-height:1;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)}
-.wxa i.warn{background:#f59e0b}
-.wxa i.danger{background:#ef4444}
-.wxa i.crit{background:#ff1f1f;animation:pulse 1s ease-in-out infinite}
+.wxa i{display:flex;align-items:center;gap:6px;height:26px;padding:5px 10px;border-radius:16px;background:rgba(255,255,255,0.07);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:11px;font-style:normal;font-weight:600;line-height:1;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.wxa i.warn{color:#f59e0b}
+.wxa i.danger{color:#ef4444}
+.wxa i.crit{color:#ef4444;animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
 .sheet.is-wx{max-height:88vh}
 .wxhd{display:flex;align-items:center;gap:16px;margin-top:12px}
@@ -219,9 +219,9 @@ input.ct::-moz-range-track{background:linear-gradient(90deg,#ffb872,#fff1e0,#dce
 .io svg{width:44px;height:44px}
 #chipTemp.on svg{color:var(--warm)}   /* chauffage en marche */
 .iot{display:grid;gap:1px;text-align:left}
-/* alertes au-dessus de la rangée In / Out, hors mise en page */
-#wxAlerts{position:absolute;bottom:calc(100% + 6px);right:0;max-width:100%}
-#wxAlerts svg{width:12px;height:12px;flex:none}
+/* alertes sous la rangée In / Out, hors mise en page */
+#wxAlerts{position:absolute;top:calc(100% + 6px);right:0;max-width:100%}
+#wxAlerts svg{width:13px;height:13px;flex:none}
 .io .chip::after{content:none}
 .io .chip.wxoff>*{opacity:1;filter:none}
 .io .wxoff #chipWxIco{opacity:.55;filter:grayscale(1)}
@@ -1659,7 +1659,7 @@ function wxAlerts(){
 function wxBadges(){
   const al=wxAlerts(),e=$('#wxAlerts'),ico={orage:WXI.storm,vent:WXT.wind,pluie:WXI.rain,air:WXT.air};
   const h=al.map(a=>{const n=a[0][0].toUpperCase()+a[0].slice(1);
-    return'<i class="'+WX_LVL[a[1]]+'" role="img" aria-label="'+n+' : '+a[2]+'">'+wxSvg(ico[a[0]],12,2.2)+n+'</i>';}).join('');
+    return'<i class="'+WX_LVL[a[1]]+'" role="img" aria-label="'+n+' : '+a[2]+'">'+wxSvg(ico[a[0]],13,2.2)+n+'</i>';}).join('');
   if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h;measure();}   /* la rangée de pastilles peut passer à la ligne */
   return al;
 }
