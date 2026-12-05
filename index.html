@@ -191,6 +191,7 @@ input.ct::-moz-range-track{background:linear-gradient(90deg,#ffb872,#fff1e0,#dce
 .wxa:empty,#chipWx[hidden]~.wxa{display:none}
 .wxa i{color:var(--ink);display:flex;align-items:center;gap:6px;height:26px;padding:5px 10px;border-radius:16px;background:rgba(255,255,255,0.07);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:11px;font-style:normal;font-weight:600;line-height:1;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
 .wxa svg{color:var(--c)}   /* seule l'icône porte la couleur du niveau */
+:root[data-mode="day"] .wxa svg{filter:brightness(.5)}   /* mode jour : teinte assombrie de 50 % (le jaune disparaît sur crème) */
 .wxa .crit svg{animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
 .sheet.is-wx{max-height:88vh}
@@ -215,6 +216,7 @@ input.ct::-moz-range-track{background:linear-gradient(90deg,#ffb872,#fff1e0,#dce
 .io{position:absolute;top:100%;left:16px;right:16px;margin-top:10px;display:flex;justify-content:space-between;align-items:flex-start}
 .io .chip{position:relative;gap:8px;height:48px;padding:0 12px 0 6px;border:0;border-radius:16px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #chipTemp,#chipWx{background:rgba(255,255,255,0.07)}
+:root[data-mode="day"] #chipTemp,:root[data-mode="day"] #chipWx,:root[data-mode="day"] .wxa i{background:rgba(29,58,64,.08)}   /* voile ardoise lisible sur crème */
 .io svg{width:clamp(30px,9vw,44px);height:clamp(30px,9vw,44px)}
 #chipTemp.on svg{color:var(--warm)}   /* chauffage en marche */
 .iot{display:grid;gap:1px;text-align:left}
@@ -225,7 +227,8 @@ input.ct::-moz-range-track{background:linear-gradient(90deg,#ffb872,#fff1e0,#dce
 .io .chip.wxoff>*{opacity:1;filter:none}
 .io .wxoff #chipWxIco{opacity:.55;filter:grayscale(1)}
 .iol{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:600;letter-spacing:.08em;line-height:1.2}
-.iov{font-size:clamp(15px,3.6vw,19px);font-weight:400;line-height:1.2;white-space:nowrap}
+.iov{font-size:clamp(17px,4.3vw,22px);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.01em;line-height:1.2;white-space:nowrap;text-shadow:0 1px 0 rgba(255,255,255,.55),0 -1px 0 rgba(0,0,0,.30),0 2px 6px rgba(0,0,0,.16)}
+[data-mode="night"] .iov{text-shadow:0 1px 0 rgba(255,255,255,.20),0 -1px 0 rgba(0,0,0,.55),0 3px 9px rgba(0,0,0,.55)}
 #chipWx{margin-left:auto}
 .ndot{display:none;width:9px;height:9px;border-radius:50%;background:#ff9a2e;flex:none}
 body.notif .ndot,.ndot.new{display:block}
@@ -2737,8 +2740,10 @@ function tempColor(t){
   const ink=getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
   const P=[[-10,'#EAF7FF'],[0,'#A9D6FF'],[10,'#CFE6F7'],[18,ink],[28,'#F2A03C'],[38,'#B3222B']];
   let i=0;while(i<P.length-2&&t>P[i+1][0])i++;
-  const a=P[i],b=P[i+1];
-  return'rgb('+mix3(hex(a[1]),hex(b[1]),clamp((t-a[0])/(b[0]-a[0]),0,1)).map(v=>Math.round(v*255)).join(',')+')';
+  const a=P[i],b=P[i+1],day=document.documentElement.dataset.mode==='day';
+  /* mode jour : teintes assombries (×0,5, luminance ≤ 150) ; le neutre --ink reste tel quel */
+  const dk=c=>{if(!day||c===ink)return hex(c);const v=hex(c).map(x=>x*.5),L=(.2126*v[0]+.7152*v[1]+.0722*v[2])*255;return L>150?v.map(x=>x*150/L):v;};
+  return'rgb('+mix3(dk(a[1]),dk(b[1]),clamp((t-a[0])/(b[0]-a[0]),0,1)).map(v=>Math.round(v*255)).join(',')+')';
 }
 function ioTint(){
   [['#chipTempTxt',air.salon],['#chipWxTxt',WX.temp]].forEach(x=>{
