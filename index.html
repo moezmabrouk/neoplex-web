@@ -429,6 +429,13 @@ const devices=[
    mark:[3.2,1.3,11.2],hits:[[3.2,0.96,11.2]],s:{batt:88}},
   rad('rad_salon','Radiateur salon','Salon','salon',[0.1,0.85,10.83],[[0.05,0.4,10.5],[0.05,0.4,10.83],[0.05,0.4,11.15]],20.5),
   {id:'thermostat',kind:'climate',masc:true,name:'Thermostat',room:'Salon',zone:'salon',mark:[0.1,0.85,7.65],hits:[[0.03,0.55,7.65]],s:{on:true,target:20.5}},
+  /* robot aspirateur Saros 10R, posé entre le canapé et la bibliothèque ; aux : capteurs suivis, jamais commandés */
+  {id:'robo',kind:'vacuum',name:'Robot Saros',room:'Salon',
+   entity:'vacuum.saros_10r',
+   aux:['sensor.saros_10r_battery','sensor.saros_10r_current_room','sensor.saros_10r_cleaning_progress','sensor.saros_10r_vacuum_error',
+     'binary_sensor.saros_10r_water_shortage','binary_sensor.saros_10r_dock_dirty_water_box','sensor.saros_10r_cleaning_area'],
+   mark:[3.02,0.20,10.76], hits:[[3.02,0.06,10.76]],
+   s:{on:false, docked:true, batt:100, room:'', prog:0, err:'', water:false, st:'docked', fan:'balanced', dirty:false, area:null}},
   /* cuisine */
   {id:'cuis1',kind:'light',caps:'ct',name:'Cuisine L1',room:'Cuisine',entity:'switch.switch_cuisine_l2',watts:15,spots:[[4.8,8.89],[4.8,9.27],[4.8,9.63]],
    mark:[4.8,1.6,9.27],hits:[[4.8,1.37,8.89],[4.8,1.37,9.27],[4.8,1.37,9.63]],s:{on:false,bri:80,k:4000,rgb:k2rgb(4000)}},
@@ -532,7 +539,7 @@ const ha={cfg:null,ws:null,ready:false,seq:0,cbs:{},queue:[],deb:{},tries:0,time
 const DEV_KEY='neoplex.devices';
 const CAPS=[['auto','Auto'],['onoff','Marche / arrêt'],['dim','Variateur'],['ct','Blanc réglable'],['rgb','Couleur'],['rgbct','Couleur + blanc']];
 const DOMAINS={light:['light','switch','input_boolean'],plug:['switch','light','media_player','input_boolean','fan'],tv:['media_player'],speaker:['media_player'],
-  door:['binary_sensor'],motion:['binary_sensor'],thermo:['sensor'],radiator:['climate'],climate:['climate'],camera:['camera','light','switch','input_boolean'],cover:['cover']};
+  door:['binary_sensor'],motion:['binary_sensor'],thermo:['sensor'],radiator:['climate'],climate:['climate'],camera:['camera','light','switch','input_boolean'],cover:['cover'],vacuum:['vacuum']};
 const MULTI={light:1,plug:1};
 const byEntity={};
 let devCfg={};
@@ -567,6 +574,7 @@ function applyCfg(){
     d.pending=!d.ents.length;
     d.ents.forEach(e=>{(byEntity[e]=byEntity[e]||[]).push(d);});
     if(d.stEnt&&d.ents.length)(byEntity[d.stEnt]=byEntity[d.stEnt]||[]).push(d);   /* capteur d'état : suivi, jamais commandé */
+    if(d.aux&&d.ents.length)d.aux.forEach(e=>{(byEntity[e]=byEntity[e]||[]).push(d);});   /* capteurs annexes (robot) */
   });
 }
 applyCfg();
@@ -744,6 +752,26 @@ function haApplyDev(d,st,bulk){
     return;
   }
   if(d.kind==='camera'){s.on=(dom==='light'||dom==='switch')?v==='on':!gone;if(a.entity_picture)d.pic=a.entity_picture;return;}
+  if(d.kind==='vacuum'){
+    const nil=gone||v==='unknown';
+    if(dom==='vacuum'){
+      if(nil)return;
+      s.st=v;s.docked=v==='docked'||v==='charging';s.on=v==='cleaning';
+      if(v==='error'&&!s.err)s.err=String(a.error||a.status||'erreur');
+      if(a.battery_level!=null)s.batt=Math.round(a.battery_level);
+      if(a.fan_speed)s.fan=a.fan_speed;
+      if(a.cleaned_area!=null&&!ha.states['sensor.saros_10r_cleaning_area'])s.area=+a.cleaned_area;
+      if(!bulk)d.last='state_changed · '+v;
+    }
+    else if(/_battery$/.test(id)){const n=parseFloat(v);if(isFinite(n))s.batt=Math.round(n);}
+    else if(/_current_room$/.test(id))s.room=nil||v==='none'?'':v;
+    else if(/_cleaning_progress$/.test(id)){const n=parseFloat(v);s.prog=isFinite(n)?Math.round(n):0;}
+    else if(/_cleaning_area$/.test(id)){const n=parseFloat(v);s.area=isFinite(n)?n:null;}
+    else if(/_vacuum_error$/.test(id))s.err=nil||v==='none'?'':v;
+    else if(/_water_shortage$/.test(id))s.water=v==='on';
+    else if(/_dirty_water_box$/.test(id))s.dirty=v==='on';
+    return;
+  }
   if(d.kind==='cover'){
     /* moteur inversé (Tuya) : la position HA brute est retournée pour garder 0 = fermé, 100 = ouvert */
     if(!gone){const raw=(a.current_position!=null)?a.current_position:(v==='open'?100:0);s.pos=d.inv?100-raw:raw;}
@@ -920,6 +948,11 @@ function hub(domain,service,d,data,fromScene){
     if(service==='set_cover_position')s.pos=data.position;
     else if(service==='open_cover')s.pos=100;
     else if(service==='close_cover')s.pos=0;
+  }else if(domain==='vacuum'){
+    if(service==='start'){s.on=true;s.docked=false;s.st='cleaning';s.err='';}
+    else if(service==='pause'){s.on=false;s.st='paused';}
+    else if(service==='return_to_base'){s.on=false;s.docked=false;s.st='returning';}
+    else if(service==='set_fan_speed')s.fan=data.fan_speed;
   }
   if(ha.cfg&&!d.pending)haHub(service,d,data);
   else{
@@ -933,10 +966,13 @@ function canToggle(d){return!d.pending&&(d.kind==='light'||d.kind==='plug'||d.ki
 /* caméra alimentée par une prise : pilotable si son entité est une lumière ou un interrupteur */
 function camPowered(d){return d.kind==='camera'&&!!d.ents&&d.ents.some(e=>{const m=domOf(e);return m==='light'||m==='switch';});}
 /* appui sur la maquette : ce qui bascule tout de suite (le chauffage et les capteurs ouvrent seulement leur fiche) */
-function tapToggles(d){return!d.pending&&!d.offline&&(d.kind==='light'||d.kind==='plug'||d.kind==='tv'||d.kind==='speaker'||d.kind==='cover');}
+function tapToggles(d){return!d.pending&&!d.offline&&(d.kind==='light'||d.kind==='plug'||d.kind==='tv'||d.kind==='speaker'||d.kind==='cover'||d.kind==='vacuum');}
+/* robot : démarre depuis la base, la pause, l'arrêt, le retour ou une erreur ; sinon (nettoyage) pause */
+const ROBO_GO=/^(docked|charging|paused|idle|returning|error)$/;
 function toggleDev(d){
   const s=d.s;
-  if(d.kind==='light')hub('light',s.on?'turn_off':'turn_on',d);
+  if(d.kind==='vacuum')hub('vacuum',ROBO_GO.test(s.st)||!s.on?'start':'pause',d);
+  else if(d.kind==='light')hub('light',s.on?'turn_off':'turn_on',d);
   else if(d.kind==='tv')hub('media_player',s.on?'turn_off':'turn_on',d);
   else if(d.kind==='speaker')hub('media_player',s.playing?'media_pause':'media_play',d);
   else if(d.kind==='plug')hub('switch',s.on?'turn_off':'turn_on',d);
@@ -949,6 +985,19 @@ function toggleDev(d){
     d.movT=setTimeout(()=>{d.mov=null;refreshUI(true);},ha.cfg?30000:1500);
   }
   else if(camPowered(d))hub('switch',s.on?'turn_off':'turn_on',d);
+}
+/* nettoyage complet : bouton Home Assistant dédié, hors de l'entité vacuum */
+const ROBO_FULL='button.saros_10r_nettoyage_complet';
+function roboFull(d){
+  if(d.gone)return;
+  const s=d.s;s.on=true;s.docked=false;s.st='cleaning';s.err='';
+  if(!ha.cfg||d.pending){d.last='button.press · '+ROBO_FULL;return;}
+  d.last='button.press · '+(ha.ready?'envoi…':'en attente');
+  haCall('button','press',{entity_id:ROBO_FULL},m=>{
+    d.last='button.press'+(m.success?' · ok':' · erreur : '+haErrTxt(m));
+    if(!m.success)haFlash(d.name+' : '+haErrTxt(m));
+    refreshUI(true);
+  });
 }
 function heating(d){return!d.pending&&d.s.on&&d.s.target>air[d.zone]+0.12;}
 function alarmChanged(){
@@ -1427,6 +1476,18 @@ function initScene(){
     .forEach(c=>{const d=byId[c[0]];d.cv={x:c[1],z:c[2],w:c[3],ry:c[4]};d.fx=item(slat);});
   const ring=mesh(new Geo().ring(0.86,1,40,W));
   MOTION.forEach(d=>{d.rings=[0,1].map(()=>item(ring,{mix:1,alpha:0,blend:true}));});
+  /* robot Saros : corps plat sombre, anneau argenté, bossage central tournant, halo au sol et socle de charge */
+  const rb=byId.robo;
+  if(rb){
+    const RD=hex('#272C37'),RT=hex('#2F3542'),SIL=hex('#C9CFD8'),rx=rb.mark[0],rz=rb.mark[2],RH=0.055;
+    const ringAt=(r0,r1,y)=>{const g=new Geo().ring(r0,r1,36,SIL);for(let i=1;i<g.a.length;i+=9)g.a[i]=y;return g;};
+    rb.fx=item(mesh(new Geo().prism(rx,rz,0.008,0.008+RH,0.17,0.17,32,RD,RT)
+      .put(ringAt(0.152,0.16,0.0645),rx,rz,0).put(ringAt(0.118,0.123,0.0645),rx,rz,0)));
+    rb.boss=item(mesh(new Geo().prism(0,0,0.063,0.083,0.048,0.042,16,RD,SIL).box(-0.006,0.083,0.012,0.006,0.087,0.04,SIL)));
+    rb.halo=item(mesh(new Geo().ring(0,1,40,W)),{mix:1,alpha:0,blend:true});
+    rb.dock=item(mesh(new Geo().box(rx-0.13,0,10.95,rx+0.13,0.1,11.02,hex('#3A404C'),hex('#4A5160')).box(rx-0.05,0.07,10.948,rx+0.05,0.085,10.95,hex('#8FE3B0'))));
+    if(rb.gone)[rb.fx,rb.boss,rb.halo,rb.dock].forEach(it=>{it.show=false;});
+  }
   /* repères flottants */
   const dia=mesh(new Geo().octa(1,1.45,W));
   devices.forEach(d=>{d.marker=item(dia,{mix:0.82});d.mcol=[0.5,0.55,0.62];});
@@ -1524,7 +1585,9 @@ function pick(x,y,rad){
 
 /* ---------- simulation et animation ---------- */
 const sim={motionIn:7,uiIn:1};
-const MSIZE={light:1,plug:0.95,tv:1,speaker:1,camera:0.9,door:0.85,motion:0.85,radiator:0.85,thermo:0.8,climate:0.8,cover:0.85};
+const MSIZE={light:1,plug:0.95,tv:1,speaker:1,camera:0.9,door:0.85,motion:0.85,radiator:0.85,thermo:0.8,climate:0.8,cover:0.85,vacuum:0.8};
+/* batterie → couleur : rouge vide, ambre à mi-charge, vert plein */
+function battColor(b){b=clamp(b/100,0,1);return b<0.5?mix3([1,0.45,0.38],[1,0.78,0.38],b*2):mix3([1,0.78,0.38],[0.5,0.9,0.66],(b-0.5)*2);}
 function markColor(d){
   const s=d.s,OFF=[0.47,0.54,0.62],IDLE=[0.8,0.85,0.9];
   if(d.pending)return[0.66,0.63,0.78];
@@ -1536,6 +1599,7 @@ function markColor(d){
     case'motion':return s.active?[1,0.83,0.42]:IDLE;
     case'thermo':return IDLE;
     case'cover':return s.pos>0?[0.53,0.81,0.98]:IDLE;
+    case'vacuum':return s.st==='error'||s.err?[1,0.4,0.36]:battColor(s.batt);
     default:return!s.on?OFF:heating(d)?[1,0.66,0.36]:IDLE;
   }
 }
@@ -1576,7 +1640,7 @@ function step(dt,t){
       v.level=lerp(v.level,lit?(c==='onoff'?1:s.bri/100):0,k);
       v.rgb=mix3(v.rgb,rgbf(c==='rgb'||c==='ct'||c==='rgbct'?s.rgb:WARM),k);
       d.fx.emis=saturate(mix3(v.rgb,[1,1,1],0.15+0.3*v.level),1+(dayGain()-1)*0.5);d.fx.mix=clamp(v.level*8,0,1)*0.95;
-    }else if(d.kind==='tv'||d.kind==='speaker'||d.kind==='camera'||d.kind==='plug'){v.level=lerp(v.level,!d.pending&&isOn(d)?1:0,k);}
+    }else if(d.kind==='tv'||d.kind==='speaker'||d.kind==='camera'||d.kind==='plug'||d.kind==='vacuum'){v.level=lerp(v.level,!d.pending&&isOn(d)?1:0,k);}
     else if(d.kind==='door'){v.open=lerp(v.open,s.open?1:0,RM?1:1-Math.exp(-dt*4.5));}
     else if(d.kind==='cover'){
       v.pos=lerp(v.pos,s.pos,RM?1:1-Math.exp(-dt*3));
@@ -1613,6 +1677,17 @@ function step(dt,t){
       it.alpha=mo.v.pulse*(1-ph)*0.9;it.emis=[1,0.83,0.42];it.show=it.alpha>0.01;
     });
   });
+  /* robot : halo doux au sol et bossage qui tourne pendant le nettoyage, socle visible quand il est sur sa base */
+  const rb=byId.robo;
+  if(rb&&!rb.gone&&rb.boss){
+    const lv=rb.v.level,rx=rb.mark[0],rz=rb.mark[2];
+    rb.v.ang=(rb.v.ang||0)+(RM?0:dt*2.2*lv);
+    rb.boss.m=mTRS(rx,0,rz,rb.v.ang,1,1,1);
+    const hr=0.3+(RM?0:0.03*Math.sin(t*2.4));
+    rb.halo.m=mTRS(rx,0.006,rz,0,hr,1,hr);rb.halo.emis=[0.56,0.86,1];
+    rb.halo.alpha=lv*0.35;rb.halo.show=rb.halo.alpha>0.01;
+    rb.dock.show=!!rb.s.docked;
+  }
   sim.uiIn-=dt;
   if(sim.uiIn<=0||changed){sim.uiIn=2;refreshUI(true);}
 
@@ -1965,6 +2040,7 @@ const ICON={
   camera:svg('<rect x="3" y="7" width="12.5" height="10" rx="2"/><path d="M15.5 10.6L21 8v8l-5.5-2.6z"/>'),
   plug:svg('<rect x="3" y="4.5" width="18" height="11.5" rx="1.6"/><path d="M12 16v3.5M8 19.5h8"/>'),
   cover:svg('<rect x="4" y="3.5" width="16" height="17" rx="1.4"/><path d="M4 7.5h16M4 11h16M4 14.5h16M12 14.5v6"/>'),
+  vacuum:svg('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10" r="2.4"/><path d="M7.5 15.5h9"/>'),
   gear:svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
   shield:svg('<path d="M12 3l7 2.6v5.6c0 4.3-2.9 8-7 9.8-4.1-1.8-7-5.5-7-9.8V5.6z"/>'),
   sun:svg('<circle cx="12" cy="12" r="3.8"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>'),
@@ -1986,11 +2062,34 @@ function stateText(d){
     case'motion':return s.active?'Mouvement détecté':'Aucun mouvement';
     case'thermo':return fr(air[d.zone])+' °C';
     case'cover':return d.mov?d.mov.txt:s.pos<=0?'Fermé':s.pos>=100?'Ouvert':'Ouvert · '+s.pos+' %';
+    case'vacuum':return roboState(d)+' · '+s.batt+' %';
     default:return!s.on?'Arrêté':(heating(d)?'Chauffe':'Au repos')+' · '+fr(air[d.zone])+' °C';
   }
 }
+/* robot : état en clair */
+function roboState(d){
+  const s=d.s,st=s.st;
+  if(st==='error')return'Erreur';
+  if(st==='cleaning'||s.on)return'Nettoie'+(s.room?' '+s.room:'');
+  if(st==='paused'||st==='idle')return'En pause';
+  if(st==='returning')return'Retour à la base';
+  if(st==='charging'||(s.docked&&s.batt<100))return'En charge';
+  return'Sur sa base';
+}
+/* alertes du robot : erreur active, manque d'eau, bac d'eau sale plein — [id, titre, détail] */
+function roboAlerts(){
+  const d=byId.robo;if(!d||d.pending||d.gone)return[];
+  const s=d.s,o=[];
+  if(s.err||s.st==='error'){const e=s.err?s.err.replace(/_/g,' '):'erreur';o.push(['robo:err:'+e,'Erreur du robot',e]);}
+  if(s.water)o.push(['robo:water','Manque d’eau','réservoir d’eau propre vide']);
+  if(s.dirty)o.push(['robo:dirty','Bac d’eau sale plein','à vider sur la station']);
+  return o;
+}
+const ROBO_FANS=[['quiet','Silencieux'],['balanced','Équilibré'],['turbo','Turbo'],['max','Max'],['max_plus','Max+'],['smart_mode','Auto']];
+function roboSig(d){const s=d.s;return[s.st,s.on,s.docked,s.batt,s.room,s.prog,s.err,s.water,s.dirty,s.area,s.fan].join('|');}
 function badgeColor(d){
   if(d.pending)return'var(--ink-soft)';
+  if(d.kind==='vacuum'&&(d.s.err||d.s.st==='error'))return'var(--accent)';
   if(d.kind==='light'&&d.s.on)return'rgb('+d.s.rgb.join(',')+')';
   if(d.kind==='door'&&d.s.open)return'var(--accent)';
   if(d.kind==='motion'&&d.s.active)return'var(--warm)';
@@ -2070,6 +2169,19 @@ function sheetHTML(d){
   }else if(d.kind==='thermo'){
     return head(d,false)+'<div class="big"><strong id="bigState">'+fr(air[d.zone])+' °C</strong><span>température mesurée</span></div>'+batt+
       '<div class="wires"><p class="wire"><span>Entité Home Assistant</span><code>'+esc(d.entity)+'</code></p></div>'+cfgLink(d);
+  }else if(d.kind==='vacuum'){
+    d.vsig=roboSig(d);
+    const sub=['Batterie '+s.batt+' %'];
+    if(s.on||s.prog)sub.push('progression '+s.prog+' %');
+    if(s.area!=null&&isFinite(s.area))sub.push(fr(s.area)+' m² nettoyés');
+    const al=roboAlerts().filter(x=>x[0]!=='robo:dirty').map(x=>x[1]+(x[0].indexOf('robo:err')===0?' : '+x[2]:''));
+    h=head(d,false)+'<div class="big"><strong id="bigState">'+esc(roboState(d))+'</strong><span id="bigSub">'+sub.join(' · ')+'</span></div>'+
+      (al.length?'<p class="note" id="roboAlert" style="color:var(--accent)">'+esc(al.join(' · '))+'</p>':'')+
+      '<div class="row2"><button class="btn pri" id="vgo" data-act="toggle">'+(ROBO_GO.test(s.st)||!s.on?'Démarrer':'Pause')+'</button>'+
+      '<button class="btn" id="vhome" data-act="vhome">Retour à la base</button></div>'+
+      '<button class="btn" id="vfull" data-act="vfull">Nettoyage complet</button>'+
+      '<div class="field"><div class="lab"><span>Aspiration</span></div><div class="opts">'+
+      ROBO_FANS.map(f=>'<button class="opt" id="fan-'+f[0]+'" aria-pressed="'+(s.fan===f[0])+'" data-act="vfan" data-v="'+f[0]+'">'+f[1]+'</button>').join('')+'</div></div>';
   }else if(d.kind==='cover'){
     h=head(d,false)+range('pos','pos',0,100,s.pos,'Ouverture',s.pos+' %')+
       '<div class="row2"><button class="btn" id="cop" data-act="cop">Ouvrir</button><button class="btn" id="cstop" data-act="cstop">Stop</button>'+
@@ -2580,7 +2692,7 @@ const NT_SEEN='neoplex.notifs.seen';
 /* seen : identifiants affichés à la dernière visite ; prev : ceux de la visite d'avant, pour marquer les nouveautés dans la feuille */
 const notif={gone:[],batt:[],pn:null,pnAt:0,hist:null,err:'',sig:'',seen:[],prev:[]};
 try{const a=JSON.parse(localStorage.getItem(NT_SEEN)||'[]');if(Array.isArray(a))notif.seen=notif.prev=a;}catch(_){}
-function notifIds(){return notif.gone.concat(notif.batt,notifPN().map(n=>'pn:'+n.id)).sort();}
+function notifIds(){return notif.gone.concat(notif.batt,notifPN().map(n=>'pn:'+n.id),roboAlerts().map(x=>x[0])).sort();}
 function notifSee(){
   if(!ha.ready||!Object.keys(ha.states).length)return;   /* hors ligne, la liste vide n'efface pas l'empreinte */
   const ids=notifIds();
@@ -2595,7 +2707,7 @@ function notifPN(){
     const a=ha.states[id].attributes||{};return{id:id.slice(id.indexOf('.')+1),title:a.title||a.friendly_name||'',msg:a.message||''};
   });
 }
-function notifCount(){const n=notif.gone.length+notif.batt.length+notifPN().length;return n?n+' élément'+(n>1?'s':'')+' à voir':'rien à signaler';}
+function notifCount(){const n=notif.gone.length+notif.batt.length+notifPN().length+roboAlerts().length;return n?n+' élément'+(n>1?'s':'')+' à voir':'rien à signaler';}
 /* recalcul local, à chaque refreshChips() */
 function notifRefresh(){
   const S=ha.states,ids=Object.keys(S);
@@ -2645,7 +2757,7 @@ function ntState(id,s){
   if(s==='unavailable'||s==='unknown')return'indisponible';
   return id===ALARM_ENTITY?(AL[ALMAP[s]||s]||s).toLowerCase():s==='on'?'ouverte':'fermée';
 }
-function notifSig(){return JSON.stringify([notif.gone.map(id=>id+ha.states[id].last_changed),notif.batt.map(id=>id+ha.states[id].state),notifPN()]);}
+function notifSig(){return JSON.stringify([notif.gone.map(id=>id+ha.states[id].last_changed),notif.batt.map(id=>id+ha.states[id].state),notifPN(),roboAlerts()]);}
 function notifsHTML(){
   notif.sig=notifSig();
   const row=(id,t,sub,end)=>'<li class="li"><div class="lib" style="padding-left:12px"><span class="txt"><b>'+esc(t)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</span>'+(notif.prev.includes(id)?'':'<i class="ndot new" role="img" aria-label="Nouveau"></i>')+(end||'')+'</div></li>';
@@ -2655,6 +2767,7 @@ function notifsHTML(){
     (ha.ready?'':'<p class="note">Home Assistant n’est pas connecté.</p>')+'<ul class="list">'+
     sec('Indisponibles',notif.gone.map(id=>row(id,ntName(id),since(Date.parse(ha.states[id].last_changed)))),'Aucune depuis 24 h.')+
     sec('Batteries faibles',notif.batt.map(id=>row(id,ntName(id),'','<span class="tpv">'+Math.round(parseFloat(ha.states[id].state))+' %</span>')),'Aucune batterie sous 5 %.')+
+    sec('Robot',roboAlerts().map(x=>row(x[0],x[1],x[2])),'Rien à signaler.')+
     sec('Notifications',notifPN().map((n,i)=>row('pn:'+n.id,n.title||'Notification',n.msg,'<button class="btn ndis" id="nd-'+i+'" data-act="ndismiss" data-id="'+esc(n.id)+'">Effacer</button>')),'Aucune notification.')+
     sec('Historique 24 h',(notif.hist||[]).map(x=>{
       const d=new Date(x.t),p=n=>String(n).padStart(2,'0');
@@ -2720,6 +2833,7 @@ function syncSheet(){
   if(d.kind==='tv'||d.kind==='speaker'){setText('vol-out',String(s.vol));const r=document.getElementById('vol');if(r)r.style.setProperty('--p',s.vol+'%');}
   if(d.kind==='cover'){setText('pos-out',s.pos+' %');const r=document.getElementById('pos');if(r){r.style.setProperty('--p',s.pos+'%');if(document.activeElement!==r)r.value=s.pos;}}
   if(d.kind==='camera')camTick(d);
+  if(d.kind==='vacuum'&&roboSig(d)!==d.vsig)renderSheet();
   if(d.kind==='door'){setText('bigState',s.open?'Ouverte':'Fermée');setText('bigSub',since(s.since));}
   if(d.kind==='motion'){setText('bigState',s.active?'Mouvement':'Calme');setText('bigSub','dernier passage '+agoTxt(s.since));}
   if(d.kind==='thermo')setText('bigState',fr(air[d.zone])+' °C');
@@ -2831,6 +2945,9 @@ function act(name,el,live){
   else if(name==='cop')hub('cover','open_cover',d);
   else if(name==='ccl')hub('cover','close_cover',d);
   else if(name==='cstop')hub('cover','stop_cover',d);
+  else if(name==='vhome')hub('vacuum','return_to_base',d);
+  else if(name==='vfull')roboFull(d);
+  else if(name==='vfan')hub('vacuum','set_fan_speed',d,{fan_speed:el.dataset.v});
   $('#live').textContent=d.name+' : '+stateText(d);
   refreshUI(live);
 }
@@ -2933,7 +3050,7 @@ canvas.addEventListener('pointerdown',e=>{
 });
 canvas.addEventListener('pointermove',e=>{
   const p=ptr.get(e.pointerId);
-  if(!p){if(e.pointerType==='mouse'){const h=pick(e.clientX,e.clientY,26);canvas.style.cursor=h?'pointer':'';canvas.title=h&&h.kind==='cover'&&!h.pending?COVER_TIP:'';}return;}
+  if(!p){if(e.pointerType==='mouse'){const h=pick(e.clientX,e.clientY,26);canvas.style.cursor=h?'pointer':'';canvas.title=h&&h.kind==='cover'&&!h.pending?COVER_TIP:h&&h.kind==='vacuum'&&!h.pending?h.name+' · batterie '+h.s.batt+' %':'';}return;}
   const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(ptr.size===1&&drag){
     if(!drag.moved&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>7){drag.moved=true;hideHint();}
