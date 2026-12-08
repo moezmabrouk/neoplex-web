@@ -1107,8 +1107,33 @@ const FS_MAIN=PREC+[
 'uniform vec3 uSunDir;uniform vec3 uSunCol;uniform vec3 uFillDir;uniform vec3 uFillCol;uniform vec3 uAmbSky;uniform vec3 uAmbGnd;uniform float uAmb;',
 'uniform vec3 uBgTop;uniform vec3 uBgBot;uniform float uH;',
 'uniform vec4 uLA[NL];uniform vec3 uLB[NL];uniform vec3 uLC[NL];',
-'uniform vec3 uTint;uniform vec3 uEmis;uniform float uEmisMix;uniform float uAlpha;',
+'uniform vec3 uTint;uniform vec3 uEmis;uniform float uEmisMix;uniform float uAlpha;uniform float uPat;',
 'varying vec3 vW;varying vec3 vN;varying vec3 vC;',
+/* motifs de sol calculés dans le plan xz monde (1 parquet, 2 damier, 3 carrelage gris, 4 marbre) */
+'float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
+'float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h21(i),h21(i+vec2(1.0,0.0)),f.x),mix(h21(i+vec2(0.0,1.0)),h21(i+vec2(1.0,1.0)),f.x),f.y);}',
+'float fbm(vec2 p){return vn(p)*0.65+vn(p*2.07+vec2(5.3,1.7))*0.35;}',
+'vec3 floorPat(vec2 p){',
+' if(uPat<1.5){',
+'  float row=floor(p.y/0.17);float x=p.x+mod(row,2.0)*0.55;',
+'  vec2 id=vec2(floor(x/1.1),row);float px=mod(x,1.1),pz=mod(p.y,0.17);float h=h21(id);',
+'  vec3 c=vec3(0.725,0.541,0.341)*(1.0+(h*2.0-1.0)*0.07);',
+'  c*=1.0+0.035*sin(pz*190.0+sin(px*2.3+h*40.0)*2.2+h*12.0);',
+'  return (px<0.008||pz<0.008)?vec3(0.478,0.337,0.212):c;',
+' }',
+' if(uPat<2.5){',
+'  vec2 q=floor(p/0.3),r=mod(p,0.3);',
+'  if(r.x<0.006||r.y<0.006)return vec3(0.604,0.604,0.580);',
+'  return mod(q.x+q.y,2.0)<0.5?vec3(0.078):vec3(0.929,0.929,0.910);',
+' }',
+' if(uPat<3.5){',
+'  vec2 r=mod(p,0.4);',
+'  return (r.x<0.007||r.y<0.007)?vec3(0.337,0.361,0.388):vec3(0.227,0.247,0.267);',
+' }',
+' float f=fbm(vec2(p.x*0.9,p.y*7.0));',
+' float v=1.0-smoothstep(0.0,0.06,abs(f-0.5));',
+' return mix(vec3(0.953,0.949,0.929),vec3(0.812,0.792,0.753),v*0.5);',
+'}',
 'void main(){',
 ' vec3 n=normalize(vN);',
 ' vec3 light=(mix(uAmbGnd,uAmbSky,n.y*0.5+0.5)+uSunCol*max(dot(n,uSunDir),0.0)+uFillCol*max(dot(n,uFillDir),0.0))*uAmb;',
@@ -1122,7 +1147,8 @@ const FS_MAIN=PREC+[
 ' }',
 ' float m=max(light.r,max(light.g,light.b));',
 ' if(m>1.3){light*=(1.3+(m-1.3)*0.35)/m;}',
-' vec3 col=vC*uTint*light;',
+' vec3 base=uPat>0.5?floorPat(vW.xz):vC;',
+' vec3 col=base*uTint*light;',
 ' if(abs(n.y)<0.5&&vW.y>-0.02){col*=mix(0.84,1.0,smoothstep(0.0,0.5,vW.y));}',
 ' col=mix(col,uEmis,uEmisMix);',
 ' float f=1.0-smoothstep(-4.4,-0.45,vW.y);',
@@ -1161,6 +1187,8 @@ Geo.prototype.box=function(x0,y0,z0,x1,y1,z1,c,top){
   return this;
 };
 Geo.prototype.plate=function(x0,z0,x1,z1,y,c){this.quad([x0,y,z0],[x0,y,z1],[x1,y,z1],[x1,y,z0],[0,1,0],c);return this;};
+/* plaque de sol à motif procédural (uPat) : rangée à part, un item de rendu par motif */
+Geo.prototype.floor=function(x0,z0,x1,z1,pat){this.fl=this.fl||{};(this.fl[pat]=this.fl[pat]||new Geo()).plate(x0,z0,x1,z1,0,[1,1,1]);return this;};
 Geo.prototype.prism=function(cx,cz,y0,y1,r0,r1,n,c,top){
   const ny=(r0-r1)/(y1-y0);
   for(let i=0;i<n;i++){
@@ -1298,14 +1326,14 @@ function buildStatic(){
   g.ext=g.a.length;   /* fin de l'extérieur (socle, escalier) : dessiné à part, hors ambiance intérieure */
 
   /* sols */
-  tiles(g,0,0,3.05,3.4,3.05,3.4,[hex('#CDC1EA')]);
-  tiles(g,3.05,0,6,3.4,2.95,3.4,[hex('#C0DAC3')]);
-  tiles(g,0,3.9,2.15,5.7,0.36,0.36,[hex('#8ECBD8'),hex('#DDF0F3')]);
-  tiles(g,2.6,4.85,4,5.7,0.35,0.42,[hex('#B9DFE6'),hex('#E3F2F4')]);
-  tiles(g,2.15,3.4,4,4.85,0.46,0.48,[hex('#EFD3C2'),hex('#E8C7B4')]);
-  tiles(g,4,3.9,6,7.1,0.5,0.53,[hex('#EFD3C2'),hex('#E8C7B4')]);
-  tiles(g,0,5.7,4,11.4,0.2,5.7,[hex('#E7C7A2'),hex('#DFBC95'),hex('#ECD0AE')]);
-  tiles(g,4,7.1,6,11.4,0.5,0.54,[hex('#A6D6CF'),hex('#EAF4EF')]);
+  g.floor(0,0,3.05,3.4,1);        /* chambre parents : parquet */
+  g.floor(3.05,0,6,3.4,1);        /* chambre Joud : parquet */
+  g.floor(0,3.9,2.15,5.7,3);      /* salle de bain : carrelage gris */
+  g.floor(2.6,4.85,4,5.7,4);      /* WC : marbre */
+  g.floor(2.15,3.4,4,4.85,1);     /* couloir : parquet */
+  g.floor(4,3.9,6,7.1,1);         /* entrée : parquet */
+  g.floor(0,5.7,4,11.4,1);        /* salle à manger + salon : parquet */
+  g.floor(4,7.1,6,11.4,2);        /* cuisine : damier */
   tiles(g,0,-0.95,2.6,-0.16,0.43,0.4,[hex('#DDA48D'),hex('#D39781')],-0.02);
   tiles(g,0,11.56,2.5,12.4,0.42,0.42,[hex('#DDA48D'),hex('#D39781')],-0.02);
 
@@ -1362,7 +1390,18 @@ function buildStatic(){
   crib(g,5.08,1.25,5.94,2.65,FRAME,WHITE);
   /* salle de bain et WC */
   g.box(0.04,0,3.98,0.75,0.52,5.62,WHITE);g.plate(0.12,4.06,0.67,5.54,0.524,hex('#BDE6EE'));
-  g.box(0.85,0,5.2,2.08,0.7,5.64,CREAM);g.plate(0.95,5.27,1.4,5.57,0.704,STEEL);g.plate(1.56,5.27,2.0,5.57,0.704,STEEL);
+  /* meuble vasques bois sur le mur sud (z 5.65) : x 0.86→2.06, z 5.14→5.64, h 0.80, pieds dégagés sous le caisson */
+  {const MB=hex('#8A6240'),MBT=hex('#A87C4F'),CHR=hex('#D3DCE1'),x0=0.86,x1=2.06,z0=5.14,z1=5.64,xm=(x0+x1)/2;
+   [[x0+0.03,z0+0.03],[x1-0.07,z0+0.03],[x0+0.03,z1-0.07],[x1-0.07,z1-0.07]].forEach(q=>g.box(q[0],0,q[1],q[0]+0.04,0.18,q[1]+0.04,MB));
+   g.box(x0,0.18,z0+0.02,x1,0.76,z1,MB);g.box(x0-0.01,0.76,z0-0.01,x1+0.01,0.8,z1,MBT,MBT);
+   g.box(x0+0.02,0.2,z0,xm-0.01,0.74,z0+0.02,MB);g.box(xm+0.01,0.2,z0,x1-0.02,0.74,z0+0.02,MB);   /* deux portes */
+   g.box(xm-0.05,0.56,z0-0.015,xm-0.035,0.7,z0,CHR);g.box(xm+0.035,0.56,z0-0.015,xm+0.05,0.7,z0,CHR);
+   [x0+0.3,x1-0.3].forEach(cx=>{const cz=5.34;
+     g.prism(cx,cz,0.8,0.82,0.11,0.14,20,WHITE);g.prism(cx,cz,0.82,0.93,0.14,0.19,20,WHITE,hex('#F4F6F7'));  /* vasque ronde posée */
+     g.prism(cx,cz,0.93,0.932,0.16,0.16,20,hex('#DDE4E8'));g.prism(cx,cz,0.932,0.934,0.022,0.022,10,CHR);
+     g.prism(cx,5.58,0.8,1.05,0.018,0.018,10,CHR);                                    /* robinet : fût */
+     g.box(cx-0.012,1.03,5.45,cx+0.012,1.055,5.6,CHR);g.box(cx-0.012,0.99,5.45,cx+0.012,1.03,5.47,CHR);}); /* bec coudé */
+  }
   g.box(2.64,0,5.06,2.82,0.72,5.54,WHITE);g.box(2.82,0,5.13,3.28,0.4,5.47,WHITE,hex('#F1F4F5'));
   g.box(3.76,0.48,5.12,3.95,0.6,5.48,WHITE);g.plate(3.79,5.16,3.93,5.44,0.604,STEEL);
   /* entrée */
@@ -1419,7 +1458,7 @@ function inHome(a){
   return true;
 }
 function mesh(g){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(g.a),gl.STATIC_DRAW);return{b,n:g.a.length/9,indoor:inHome(g.a)};}
-function item(m,o){const it=Object.assign({mesh:m,indoor:m.indoor,m:IDENT,tint:[1,1,1],emis:[0,0,0],mix:0,alpha:1,show:true},o||{});(it.alpha<1||it.blend?transp:opaque).push(it);return it;}
+function item(m,o){const it=Object.assign({mesh:m,indoor:m.indoor,m:IDENT,tint:[1,1,1],emis:[0,0,0],mix:0,pat:0,alpha:1,show:true},o||{});(it.alpha<1||it.blend?transp:opaque).push(it);return it;}
 
 /* un équipement non relié est dessiné en transparence : il change de liste de rendu quand on le relie */
 function setLayer(it,transparent){
@@ -1433,7 +1472,7 @@ function syncPending(){
   });
 }
 function initScene(){
-  P_MAIN=program(VS_MAIN,FS_MAIN,['uVP','uModel','uSunDir','uSunCol','uFillDir','uFillCol','uAmbSky','uAmbGnd','uAmb','uBgTop','uBgBot','uH','uLA[0]','uLB[0]','uLC[0]','uTint','uEmis','uEmisMix','uAlpha']);
+  P_MAIN=program(VS_MAIN,FS_MAIN,['uVP','uModel','uSunDir','uSunCol','uFillDir','uFillCol','uAmbSky','uAmbGnd','uAmb','uBgTop','uBgBot','uH','uLA[0]','uLB[0]','uLC[0]','uTint','uEmis','uEmisMix','uAlpha','uPat']);
   P_GLOW=program(VS_GLOW,FS_GLOW,['uVP']);
   P_BG=program(VS_BG,FS_BG,['uBgTop','uBgBot','uH','uPx','uNight','uTime']);
   gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.enableVertexAttribArray(2);
@@ -1444,6 +1483,7 @@ function initScene(){
 
   const sta=buildStatic();
   item(mesh({a:sta.a.slice(0,sta.ext)}));item(mesh({a:sta.a.slice(sta.ext)}));
+  Object.keys(sta.fl||{}).forEach(k=>item(mesh(sta.fl[k]),{pat:+k}));   /* sols à motif */
   const W=[1,1,1],GREY=hex('#9AA3AB');
   /* luminaires */
   byId.led1.fx=item(mesh(new Geo().box(0.06,1.39,5.83,4.13,1.45,5.89,GREY).box(4.07,1.39,3.96,4.13,1.45,5.83,GREY)));
@@ -1955,7 +1995,7 @@ function drawItem(it){
   gl.bindBuffer(gl.ARRAY_BUFFER,it.mesh.b);bindLayout();
   gl.uniformMatrix4fv(u.uModel,false,it.m);
   gl.uniform3fv(u.uTint,it.tint);gl.uniform3fv(u.uEmis,it.emis);
-  gl.uniform1f(u.uEmisMix,it.mix);gl.uniform1f(u.uAlpha,it.alpha);
+  gl.uniform1f(u.uEmisMix,it.mix);gl.uniform1f(u.uAlpha,it.alpha);gl.uniform1f(u.uPat,it.pat||0);
   gl.uniform1f(u.uAmb,it.indoor?uDay:1);
   gl.drawArrays(gl.TRIANGLES,0,it.mesh.n);
 }
