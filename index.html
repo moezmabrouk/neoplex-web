@@ -2287,6 +2287,38 @@ const WXI={
   snow:WX_CLD+'<path d="M8 18.5h.01M12 18.5h.01M16 18.5h.01M10 21.5h.01M14 21.5h.01"/>',
   fog:'<path d="M4 8h16M6 12h14M4 16h12M8 20h10"/>'
 };
+/* icônes météo en couleur (formes pleines, sans id de gradient : plusieurs icônes peuvent coexister) */
+const WXC_CL='M7 18.5h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.1 9.6 4.5 4.5 0 0 0 7 18.5z',
+  WXC_CS='M7 15.5h10a3.8 3.8 0 0 0 .5-7.55A5.2 5.2 0 0 0 7.6 7.1 4.2 4.2 0 0 0 7 15.5z',
+  WXC_CP='M9 20h8.5a3.4 3.4 0 0 0 .4-6.78A4.6 4.6 0 0 0 9.1 13a3.5 3.5 0 0 0-.1 7z',
+  wxcCloud=d=>'<path d="'+d+'" fill="#C7CFD9" transform="translate(0 1.3)"/><path d="'+d+'" fill="#EDF1F6"/>',
+  wxcDrops=(l,w)=>'<path d="'+l+'" stroke="#4FA8F5" stroke-width="'+w+'" stroke-linecap="round" fill="none"/>',
+  wxcSnow=pts=>pts.map(q=>'<circle cx="'+q[0]+'" cy="'+q[1]+'" r="'+(q[2]||1.2)+'" fill="#D6ECFF"/>').join(''),
+  WXC_BOLT='<path d="M12.9 14.2l-3.2 4.9h2.5l-1.3 4.4 4.1-5.8h-2.6l1.5-3.5z" fill="#FFD24A"/>',
+  WXC_STARS='<path d="M18 2.6l.55 1.35 1.35.55-1.35.55L18 6.4l-.55-1.35-1.35-.55 1.35-.55z" fill="#AFC0D4"/><circle cx="21" cy="8.6" r=".9" fill="#AFC0D4"/>',
+  wxcSun=(x,y,r,k)=>{let ray='';for(let i=0;i<8;i++){const a=i*Math.PI/4,c=Math.cos(a),n=Math.sin(a),f=v=>Math.round(v*100)/100;ray+='M'+f(x+c*(r+1.6*k))+' '+f(y+n*(r+1.6*k))+'L'+f(x+c*(r+3.4*k))+' '+f(y+n*(r+3.4*k));}
+    return'<path d="'+ray+'" stroke="#FFB300" stroke-width="'+(1.7*k)+'" stroke-linecap="round" fill="none"/><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#FFCB3D"/><circle cx="'+(x-r*.25)+'" cy="'+(y-r*.25)+'" r="'+(r*.6)+'" fill="#FFE27A"/>';};
+const WXC_MOON='<path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z" fill="#DCE3EC"/><path d="M19.5 14.2a8 8 0 0 1-15.2 2.6 8 8 0 0 0 12.3-2.1 8 8 0 0 0 2.9-.5z" fill="#C7CFD9"/>';
+const WXCI={
+  sunny:wxcSun(12,12,4.6,1),
+  'clear-night':WXC_MOON+WXC_STARS,
+  partlycloudy:wxcSun(8.6,8.8,3.3,.75)+wxcCloud(WXC_CP),
+  'partlycloudy-night':'<g transform="translate(.6 .4) scale(.58)">'+WXC_MOON+'</g><circle cx="15.8" cy="5.2" r=".9" fill="#AFC0D4"/>'+wxcCloud(WXC_CP),
+  cloudy:wxcCloud(WXC_CL),
+  rainy:wxcCloud(WXC_CS)+wxcDrops('M8.6 18.8l-.9 2.4M12.6 18.8l-.9 2.4M16.6 18.8l-.9 2.4',1.8),
+  pouring:wxcCloud(WXC_CS)+wxcDrops('M7.6 18.6l-1.2 3.2M10.9 18.6l-1.2 3.2M14.2 18.6l-1.2 3.2M17.5 18.6l-1.2 3.2',2),
+  lightning:wxcCloud(WXC_CS)+WXC_BOLT,
+  'lightning-rainy':wxcCloud(WXC_CS)+WXC_BOLT+wxcDrops('M7.8 18.8l-.9 2.4M17.2 18.8l-.9 2.4',1.8),
+  snowy:wxcCloud(WXC_CS)+wxcSnow([[8.2,19.2],[12,19.6],[15.8,19.2],[10,22.2],[14,22.2]]),
+  'snowy-rainy':wxcCloud(WXC_CS)+wxcSnow([[8.4,19.4],[14.4,22]])+wxcDrops('M11.8 18.8l-.9 2.4M16.6 18.8l-.9 2.4',1.8),
+  fog:wxcCloud('M7 13.5h10a3.6 3.6 0 0 0 .5-7.15A5 5 0 0 0 7.6 5.6 4 4 0 0 0 7 13.5z')+'<path d="M4 17.5h16M6.5 21h11" stroke="#C7CFD9" stroke-width="1.8" stroke-linecap="round" fill="none"/>',
+  hail:wxcCloud(WXC_CS)+wxcSnow([[8.4,19.6,1.4],[12.4,21.6,1.4],[16.2,19.6,1.4]])+wxcDrops('M10.6 18.6l-.5 1.4M14.4 18.6l-.5 1.4',1.4),
+  windy:'<path d="M3 8.5h10.5a2.6 2.6 0 1 0-2.6-2.6M3 12.5h15.5a2.6 2.6 0 1 1-2.6 2.6M3 16.5h8" stroke="#C7CFD9" stroke-width="2" stroke-linecap="round" fill="none"/>',
+  exceptional:'<path d="M12 3.2L22 20.5H2z" fill="#FFCB3D" stroke="#FFB300" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 9.5v5.2" stroke="#5A3F00" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.15" fill="#5A3F00"/>'
+};
+/* clés internes (wxIconKey / FC_ICO) → icône couleur */
+const WXC_KEY={sun:'sunny',night:'clear-night',partly:'partlycloudy',pnight:'partlycloudy-night',cloud:'cloudy',rain:'rainy',storm:'lightning-rainy',snow:'snowy',fog:'fog'};
+const wxSvgC=(name,size)=>'<svg viewBox="0 0 24 24" width="'+size+'" height="'+size+'" aria-hidden="true">'+(WXCI[name]||WXCI[WXC_KEY[name]]||WXCI.cloudy)+'</svg>';
 const WX_DIRS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
 const wxUi={ico:''};
 function wxIconKey(){
@@ -2335,7 +2367,7 @@ function wxHTML(){
     '<button class="x" id="sheetClose" aria-label="Fermer" data-act="close">×</button></div>'+
     '<div class="wxset"><span>Effet météo 3D<small>'+(WX.off?'désactivé':'activé')+'</small></span>'+
     '<button class="sw" id="wxTgl" role="switch" aria-checked="'+!WX.off+'" aria-label="Effet météo 3D" data-act="wxTgl"></button></div>'+
-    '<div class="wxhd"><span class="wxi">'+wxSvg(WXI[wxUi.ico],48,1.4)+'</span><div><strong id="wxTemp">'+wxTempTxt()+'</strong>'+
+    '<div class="wxhd"><span class="wxi">'+wxSvgC(wxUi.ico,48)+'</span><div><strong id="wxTemp">'+wxTempTxt()+'</strong>'+
     '<b id="wxCond">'+WX.label+'</b><small id="wxApp">'+(WX.apparent!=null?'ressenti '+fr(WX.apparent)+' °C':'')+'</small></div></div>'+
     '<div class="wxg">'+wxCells().map(c=>'<div class="wxc"><i>'+wxSvg(WXT[c[4]],20,1.6)+'</i><div><span>'+c[1]+'</span><b>'+(c[3]?'<i class="aqd" id="'+c[0]+'C" style="--c:'+c[3]+'"></i>':'')+'<em id="'+c[0]+'">'+c[2]+'</em></b>'+
       '<small id="'+c[0]+'S">'+c[5]+'</small></div></div>').join('')+'</div>'+
@@ -2363,7 +2395,7 @@ function wxChip(){
   e.hidden=!WX.cond&&WX.temp==null;
   if(e.hidden)return;
   const k=wxIconKey(),ic=$('#chipWxIco');
-  if(ic.dataset.k!==k){ic.dataset.k=k;ic.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+WXI[k]+'</svg>';}
+  if(ic.dataset.k!==k){ic.dataset.k=k;ic.innerHTML=wxSvgC(k,22);}
   chip('chipWx',WX.off?'wxoff':'',wxTempTxt());
   const al=wxBadges();
   e.setAttribute('aria-pressed',String(!WX.off));
@@ -2839,7 +2871,7 @@ function wxFcHTML(){
   const t=v=>v==null?'—':String(Math.round(v));
   return'<ul class="wxfc" aria-label="Prévisions sur 6 jours">'+l.map(x=>{
     const d=new Date(x.t);
-    return'<li><span class="d">'+DAYS[d.getDay()]+'. '+d.getDate()+'</span><i>'+wxSvg(WXI[FC_ICO[x.c]||'cloud'],20,1.6)+'</i>'+
+    return'<li><span class="d">'+DAYS[d.getDay()]+'. '+d.getDate()+'</span><i>'+wxSvgC(WXCI[x.c]?x.c:(FC_ICO[x.c]||'cloud'),20)+'</i>'+
       '<span class="t"><b>'+t(x.mx)+'°</b><small>'+t(x.mn)+'°</small></span></li>';
   }).join('')+'</ul>';
 }
