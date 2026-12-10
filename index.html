@@ -288,6 +288,15 @@ body.notif .ndot,.ndot.new{display:block}
 .bars{display:flex;align-items:flex-end;gap:8px;height:130px;margin-top:18px}
 .bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;font-size:11px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
 .bar i{display:block;width:100%;min-height:2px;border-radius:6px 6px 2px 2px;background:var(--warm)}
+.tsg{display:block;width:100%;height:120px;margin:12px 0 6px}
+.tsg[hidden]{display:none}
+.wxfc{list-style:none;margin:14px 0 0;padding:0}
+.wxfc li{display:flex;align-items:center;gap:10px;padding:6px 2px;border-top:1px solid rgba(127,127,127,.12);color:var(--ink);font-size:13.5px;font-variant-numeric:tabular-nums}
+.wxfc li:first-child{border-top:0}
+.wxfc .d{flex:1;text-transform:capitalize}
+.wxfc i{display:grid;place-items:center;color:var(--ink-soft)}
+.wxfc .t{min-width:92px;text-align:right}
+.wxfc .t small{color:var(--ink-soft);font-size:inherit}
 .cam{display:block;width:100%;margin-top:14px;border-radius:14px;background:var(--track);min-height:150px;object-fit:cover}
 .sheet .lnk{display:block;margin-top:10px;background:none;border:0;padding:6px 0;font-size:12.5px;color:var(--ink-soft);text-decoration:underline}
 #nogl{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
@@ -2328,6 +2337,7 @@ function wxHTML(){
     '<b id="wxCond">'+WX.label+'</b><small id="wxApp">'+(WX.apparent!=null?'ressenti '+fr(WX.apparent)+' °C':'')+'</small></div></div>'+
     '<div class="wxg">'+wxCells().map(c=>'<div class="wxc"><i>'+wxSvg(WXT[c[4]],20,1.6)+'</i><div><span>'+c[1]+'</span><b>'+(c[3]?'<i class="aqd" id="'+c[0]+'C" style="--c:'+c[3]+'"></i>':'')+'<em id="'+c[0]+'">'+c[2]+'</em></b>'+
       '<small id="'+c[0]+'S">'+c[5]+'</small></div></div>').join('')+'</div>'+
+    wxFcHTML()+
     (WX.demo?'<p class="note">Mode démo : condition forcée par l’adresse (?wx='+WX.demo+'), les mesures restent celles de Home Assistant.</p>':'')+
     (!ha.cfg?'<p class="note">Connecte Home Assistant pour la météo en direct.</p>':'')+
     '<p class="note wxsrc">Sources : met.no ('+esc(WX.src||WX_MAIN)+') et Météo-France via Home Assistant, position du soleil : sun.sun. Qualité de l’air : Open-Meteo (CAMS, Copernicus).</p>';
@@ -2723,6 +2733,7 @@ function tempsHTML(){
   const l=tempsList(),avg=humAvg(l);tempsSig=tempsSigOf(l);
   return'<div class="shd"><div class="ttl"><h2 id="sheetTitle">Températures</h2><p>'+l.length+' capteur'+(l.length>1?'s':'')+'</p></div>'+
     '<button class="x" id="sheetClose" aria-label="Fermer" data-act="close">×</button></div>'+
+    '<canvas class="tsg" id="tsg" role="img" aria-label="Minimum et maximum des 7 derniers jours"'+(tsOk()?'':' hidden')+'></canvas>'+
     (l.length?'':'<p class="note">Aucun thermomètre.</p>')+'<ul class="list">'+
     (avg?'<li class="li"><div class="lib"><span class="badge">'+svg(WXT.hum)+'</span><span class="txt"><b>Humidité moyenne</b></span><span class="tpv" id="tpHum">'+avg+'</span></div></li>':'')+
     l.map(x=>{
@@ -2731,6 +2742,104 @@ function tempsHTML(){
         '><span class="badge" style="--c:'+(x.dev?badgeColor(x.dev):'var(--ink)')+'">'+ICON.thermo+'</span>'+
         '<span class="txt"><b>'+esc(x.name)+(x.off?'<span class="off-tag">déconnecté</span>':'')+'</b><small>'+esc(x.room)+'</small></span><span class="tpv" id="tp-'+esc(x.id)+'">'+tempHumTxt(x)+'</span></'+tag+'></li>';
     }).join('')+'</ul>';
+}
+/* ---------- fiche In : min / max quotidiens des 7 derniers jours (moyenne des capteurs listés) ---------- */
+const TS_KEY='neoplex.tstats',TS_EVERY=3600000;
+const ts={data:null,busy:false,err:''};
+try{const c=JSON.parse(localStorage.getItem(TS_KEY)||'null');if(c&&c.t&&Array.isArray(c.days))ts.data=c;}catch(_){}
+function tsOk(){return!ts.err&&!!ts.data&&ts.data.days.length>=2;}
+function tsIds(){return tempsList().map(x=>x.dev?x.dev.ents[0]:x.id).filter(Boolean).sort();}
+function tsFetch(){
+  if(!ha.ready||ts.busy)return;
+  const ids=tsIds();if(!ids.length)return;
+  if(ts.data&&Date.now()-ts.data.t<TS_EVERY&&ts.data.ids===ids.join(','))return;
+  ts.busy=true;
+  const done=e=>{ts.busy=false;ts.err=e||'';if(e)ts.data=null;if(ui.sel==='temps')renderSheet();};
+  const now=Date.now();
+  haSend({type:'recorder/statistics_during_period',start_time:new Date(now-8*86400000).toISOString(),end_time:new Date(now).toISOString(),
+    statistic_ids:ids,period:'day',types:['min','max']},r=>{
+    try{
+      if(!r.success||!r.result){done(haErrTxt(r));return;}
+      const tm=v=>typeof v==='number'?v:Date.parse(v),acc={};
+      ids.forEach(id=>(r.result[id]||[]).forEach(x=>{
+        const t=tm(x.start);if(!isFinite(t))return;
+        const d=new Date(t),k=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();
+        const a=acc[k]||(acc[k]={t,mn:[],mx:[]});
+        if(typeof x.min==='number'&&isFinite(x.min))a.mn.push(x.min);
+        if(typeof x.max==='number'&&isFinite(x.max))a.mx.push(x.max);
+      }));
+      const avg=l=>l.reduce((s,v)=>s+v,0)/l.length;
+      const days=Object.keys(acc).map(k=>acc[k]).filter(a=>a.mn.length&&a.mx.length)
+        .sort((a,b)=>a.t-b.t).slice(-7).map(a=>({t:a.t,tmin:avg(a.mn),tmax:avg(a.mx)}));
+      if(days.length<2){done('pas assez de données');return;}
+      ts.data={t:Date.now(),ids:ids.join(','),days};
+      try{localStorage.setItem(TS_KEY,JSON.stringify(ts.data));}catch(_){}
+      done('');
+    }catch(e){done(String(e.message||e));}
+  });
+}
+function tsDraw(){
+  const cv=document.getElementById('tsg');if(!cv)return;
+  if(!tsOk()){cv.hidden=true;return;}
+  cv.hidden=false;
+  const W=cv.clientWidth,H=cv.clientHeight||120;
+  if(!W){requestAnimationFrame(()=>{if(cv.isConnected&&cv.clientWidth)tsDraw();});return;}
+  try{
+    const dpr=window.devicePixelRatio||1;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+    const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.documentElement),ink=cs.getPropertyValue('--ink').trim()||'#fff',soft=cs.getPropertyValue('--ink-soft').trim()||ink;
+    const ds=ts.data.days,n=ds.length,pl=18,pr=18,pt=18,pb=34;
+    let lo=Math.min.apply(null,ds.map(d=>d.tmin)),hi=Math.max.apply(null,ds.map(d=>d.tmax));
+    if(hi-lo<1){hi+=.5;lo-=.5;}
+    const X=i=>pl+(W-pl-pr)*(n>1?i/(n-1):.5),Y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));
+    const grd=g.createLinearGradient(0,pt,0,H-pb);
+    grd.addColorStop(0,'rgba(239,141,50,.55)');grd.addColorStop(1,'rgba(255,196,120,.18)');
+    g.beginPath();ds.forEach((d,i)=>g[i?'lineTo':'moveTo'](X(i),Y(d.tmax)));
+    for(let i=n-1;i>=0;i--)g.lineTo(X(i),Y(ds[i].tmin));
+    g.closePath();g.fillStyle=grd;g.fill();
+    const line=(k,c)=>{g.beginPath();ds.forEach((d,i)=>g[i?'lineTo':'moveTo'](X(i),Y(d[k])));g.strokeStyle=c;g.lineWidth=1.2;g.stroke();
+      ds.forEach((d,i)=>{g.beginPath();g.arc(X(i),Y(d[k]),2.4,0,Math.PI*2);g.fillStyle=c;g.fill();});};
+    line('tmax','#ef8d32');line('tmin','#f2b56b');
+    g.font='500 10.5px system-ui,sans-serif';g.textAlign='center';
+    ds.forEach((d,i)=>{
+      const x=X(i);
+      g.fillStyle=ink;g.textBaseline='bottom';g.fillText(fr(d.tmax),x,Y(d.tmax)-4);
+      g.fillStyle=soft;g.textBaseline='top';g.fillText(fr(d.tmin),x,Y(d.tmin)+4);
+    });
+    g.font='600 9.5px system-ui,sans-serif';g.fillStyle=soft;g.textBaseline='bottom';
+    ds.forEach((d,i)=>g.fillText(DAYS[new Date(d.t).getDay()].toUpperCase(),X(i),H-1));
+  }catch(_){cv.hidden=true;}
+}
+/* ---------- fiche Out : prévisions quotidiennes sur 6 jours ---------- */
+const FC_KEY='neoplex.wxfc',FC_EVERY=1800000;
+const fc={data:null,busy:false};
+try{const c=JSON.parse(localStorage.getItem(FC_KEY)||'null');if(c&&c.t&&Array.isArray(c.days))fc.data=c;}catch(_){}
+const FC_ICO={'sunny':'sun','clear-night':'sun','partlycloudy':'partly','cloudy':'cloud','rainy':'rain','pouring':'rain','hail':'rain','lightning':'storm','lightning-rainy':'storm','snowy':'snow','snowy-rainy':'snow','fog':'fog'};
+function wxFcFetch(){
+  if(!ha.ready||fc.busy)return;
+  if(fc.data&&Date.now()-fc.data.t<FC_EVERY)return;
+  fc.busy=true;
+  haSend({type:'call_service',domain:'weather',service:'get_forecasts',service_data:{type:'daily'},target:{entity_id:WX_MAIN},return_response:true},r=>{
+    fc.busy=false;
+    try{
+      const res=r.success&&r.result&&r.result.response&&r.result.response[WX_MAIN];
+      const l=(res&&res.forecast||[]).filter(x=>x&&x.datetime&&isFinite(Date.parse(x.datetime))).slice(0,6)
+        .map(x=>({t:Date.parse(x.datetime),c:x.condition||'',mn:typeof x.templow==='number'?x.templow:null,mx:typeof x.temperature==='number'?x.temperature:null}));
+      if(!l.length)return;
+      fc.data={t:Date.now(),days:l};
+      try{localStorage.setItem(FC_KEY,JSON.stringify(fc.data));}catch(_){}
+      if(ui.sel==='wx')renderSheet();
+    }catch(_){}
+  });
+}
+function wxFcHTML(){
+  const l=fc.data&&fc.data.days;if(!l||!l.length)return'';
+  const t=v=>v==null?'—':String(Math.round(v));
+  return'<ul class="wxfc" aria-label="Prévisions sur 6 jours">'+l.map(x=>{
+    const d=new Date(x.t);
+    return'<li><span class="d">'+DAYS[d.getDay()]+'. '+d.getDate()+'</span><i>'+wxSvg(WXI[FC_ICO[x.c]||'cloud'],20,1.6)+'</i>'+
+      '<span class="t"><small>'+t(x.mn)+'</small> / '+t(x.mx)+' °C</span></li>';
+  }).join('')+'</ul>';
 }
 /* ---------- notifs : indisponibles, batteries faibles, notifications et historique 24 h ---------- */
 const NT_BELL=svg('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/>');
@@ -2844,6 +2953,7 @@ function renderSheet(){
   /* un rafraîchissement ne doit pas effacer un nom en cours de saisie */
   if(typed!=null){const n2=document.getElementById('cfgName');if(n2)n2.value=typed;}
   if(keep){const e=document.getElementById(keep);if(e){e.focus({preventScroll:true});if(e.type==='text'){const n=e.value.length;try{e.setSelectionRange(n,n);}catch(_){}}}}
+  if(ui.sel==='temps')tsDraw();
   measure();
 }
 function setText(id,txt){const e=document.getElementById(id);if(e&&e.textContent!==txt)e.textContent=txt;}
@@ -2937,6 +3047,8 @@ function refreshUI(light){
 function openSheet(id){
   if(addUi.placing)placeEnd();
   if(id==='notifs')notifFetch();
+  if(id==='temps')tsFetch();
+  if(id==='wx')wxFcFetch();
   ui.sel=id;sheet.classList.toggle('is-list',id==='list');sheet.classList.toggle('is-wx',id==='wx');sheet.classList.add('open');renderSheet();
   if(narrow)dock.classList.add('away');
   hideHint();
