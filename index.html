@@ -2777,7 +2777,7 @@ function tempsHTML(){
         '<span class="txt"><b>'+esc(x.name)+(x.off?'<span class="off-tag">déconnecté</span>':'')+'</b><small>'+esc(x.room)+'</small></span><span class="tpv" id="tp-'+esc(x.id)+'">'+tempHumTxt(x)+'</span></'+tag+'></li>';
     }).join('')+'</ul>';
 }
-/* ---------- fiche In : min / max quotidiens des 7 derniers jours (moyenne des capteurs listés) ---------- */
+/* ---------- fiche In : min / max quotidiens des 7 derniers jours (tous capteurs confondus) ---------- */
 const TS_KEY='neoplex.tstats',TS_EVERY=3600000;
 const ts={data:null,busy:false,err:''};
 try{const c=JSON.parse(localStorage.getItem(TS_KEY)||'null');if(c&&c.t&&Array.isArray(c.days))ts.data=c;}catch(_){}
@@ -2802,9 +2802,9 @@ function tsFetch(){
         if(typeof x.min==='number'&&isFinite(x.min))a.mn.push(x.min);
         if(typeof x.max==='number'&&isFinite(x.max))a.mx.push(x.max);
       }));
-      const avg=l=>l.reduce((s,v)=>s+v,0)/l.length;
+      /* min et max réels, tous capteurs confondus (et non la moyenne des capteurs) */
       const days=Object.keys(acc).map(k=>acc[k]).filter(a=>a.mn.length&&a.mx.length)
-        .sort((a,b)=>a.t-b.t).slice(-7).map(a=>({t:a.t,tmin:avg(a.mn),tmax:avg(a.mx)}));
+        .sort((a,b)=>a.t-b.t).slice(-7).map(a=>({t:a.t,tmin:Math.min.apply(null,a.mn),tmax:Math.max.apply(null,a.mx)}));
       if(days.length<2){done('pas assez de données');return;}
       ts.data={t:Date.now(),ids:ids.join(','),days};
       try{localStorage.setItem(TS_KEY,JSON.stringify(ts.data));}catch(_){}
