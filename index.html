@@ -433,13 +433,13 @@ function rad(id,name,room,zone,mark,hits,target){return{id,kind:'radiator',masc:
 const devices=[
   /* salle à manger */
   {id:'led1',kind:'light',caps:'rgb',name:'LED 1',room:'Salle à manger',entity:'light.led_2',watts:18,
-   mark:[1.4,1.84,5.86],hits:pts([0.5,1.42,5.86],[3.9,1.42,5.86],6).concat(pts([4.1,1.42,5.5],[4.1,1.42,4.2],3)),
+   mark:[2.9,1.84,7.1],hits:pts([0.5,1.42,7.1],[5.6,1.42,7.1],8),
    s:{on:true,bri:85,rgb:[70,224,208]}},
   {id:'led2',kind:'light',caps:'rgb',name:'LED 2',room:'Salle à manger',entity:'light.led_1',watts:22,
-   mark:[2.9,1.84,7.1],hits:pts([0.5,1.42,7.1],[5.6,1.42,7.1],8),
+   mark:[1.4,1.84,5.86],hits:pts([0.5,1.42,5.86],[3.9,1.42,5.86],6).concat(pts([4.1,1.42,5.5],[4.1,1.42,4.2],3)),
    s:{on:true,bri:70,rgb:[255,143,176]}},
-  {id:'sam',kind:'light',caps:'ct',name:'Lumières salle à manger',room:'Salle à manger',watts:15,spots:[[1.41,6.34],[2.01,6.34],[2.53,6.34]],
-   mark:[2.01,1.6,6.34],hits:[[1.41,1.37,6.34],[2.01,1.37,6.34],[2.53,1.37,6.34]],s:{on:false,bri:70,k:3000,rgb:k2rgb(3000)}},
+  {id:'sam',kind:'light',caps:'ct',name:'Lumières salle à manger',room:'Salle à manger',watts:15,spots:[[2.01,6.34]],pend:{y0:1.1,y1:1.26},
+   mark:[2.01,1.6,6.34],hits:[[2.01,1.18,6.34],[1.83,1.12,6.34],[2.19,1.12,6.34],[2.01,1.12,6.16],[2.01,1.12,6.52],[2.01,1.36,6.34]],s:{on:false,bri:70,k:3000,rgb:k2rgb(3000)}},
   /* salon */
   {id:'salon',kind:'light',caps:'ct',name:'Lumière salon',room:'Salon',watts:12,spots:[[1.74,8.77]],mark:[1.74,1.6,8.77],hits:[[1.74,1.37,8.77]],s:{on:false,bri:70,k:3000,rgb:k2rgb(3000)}},
   {id:'lamp',kind:'light',caps:'rgb',masc:true,name:'Lampadaire',room:'Salon',entity:'light.lampadaire_2',watts:9,
@@ -1483,7 +1483,8 @@ function setLayer(it,transparent){
 function syncPending(){
   devices.forEach(d=>{
     if(d.marker){d.marker.alpha=d.pending?0.6:1;setLayer(d.marker,d.pending);}
-    if(d.spots&&d.fx){d.fx.alpha=d.pending?0.5:1;d.fx.tint=d.pending?[0.85,0.82,0.95]:[1,1,1];setLayer(d.fx,d.pending);}
+    if(d.pend&&d.fx){d.fx.alpha=d.pending?0.3:0.55;d.fx.tint=d.pending?[0.85,0.82,0.95]:[1,1,1];if(d.fx2)d.fx2.alpha=d.pending?0.5:1;if(d.fx2)setLayer(d.fx2,d.pending);}
+    else if(d.spots&&d.fx){d.fx.alpha=d.pending?0.5:1;d.fx.tint=d.pending?[0.85,0.82,0.95]:[1,1,1];setLayer(d.fx,d.pending);}
   });
 }
 function initScene(){
@@ -1501,12 +1502,27 @@ function initScene(){
   Object.keys(sta.fl||{}).forEach(k=>item(mesh(sta.fl[k]),{pat:+k}));   /* sols à motif */
   const W=[1,1,1],GREY=hex('#9AA3AB');
   /* luminaires */
-  byId.led1.fx=item(mesh(new Geo().box(0.06,1.39,5.83,4.13,1.45,5.89,GREY).box(4.07,1.39,3.96,4.13,1.45,5.83,GREY)));
-  byId.led2.fx=item(mesh(new Geo().box(0.06,1.39,7.07,5.94,1.45,7.13,GREY)));
+  byId.led2.fx=item(mesh(new Geo().box(0.06,1.39,5.83,4.13,1.45,5.89,GREY).box(4.07,1.39,3.96,4.13,1.45,5.83,GREY)));
+  byId.led1.fx=item(mesh(new Geo().box(0.06,1.39,7.07,5.94,1.45,7.13,GREY)));
   byId.cuis2.fx=item(mesh(new Geo().box(5.97,H,8.45,6.03,H+0.06,11.36,GREY)));
   byId.lamp.fx=item(mesh(new Geo().prism(3.74,10.72,1.3,1.6,0.21,0.14,12,hex('#F3E7D6'))));
   devices.forEach(d=>{
     if(!d.spots)return;
+    if(d.pend){
+      /* suspension : trois câbles fins, culot sombre, dôme de verre (hémisphère aplati r 0,22 / h 0,16) */
+      const x=d.spots[0][0],z=d.spots[0][1],y0=d.pend.y0,y1=d.pend.y1,R=0.22,hh=y1-y0,NB=7,GL=hex('#DDEEF6'),CU=hex('#2A2F38');
+      const w=new Geo();
+      for(let i=0;i<3;i++){const a=i*2*PI/3;w.prism(x+0.045*Math.cos(a),z+0.045*Math.sin(a),y1+0.02,1.45,0.008,0.008,6,CU);}
+      w.prism(x,z,y1-0.01,y1+0.03,0.06,0.05,14,CU);w.prism(x,z,1.43,1.45,0.07,0.07,14,CU);
+      d.fx2=item(mesh(w));
+      const g=new Geo();
+      for(let i=0;i<NB;i++){
+        const a0=i/NB*PI/2,a1=(i+1)/NB*PI/2;
+        g.prism(x,z,y0+hh*Math.sin(a0),y0+hh*Math.sin(a1),R*Math.cos(a0),R*Math.cos(a1),24,GL);
+      }
+      d.fx=item(mesh(g),{alpha:0.55});
+      return;
+    }
     const g=new Geo();d.spots.forEach(p=>g.prism(p[0],p[1],1.34,1.39,0.085,0.085,12,GREY));
     d.fx=item(mesh(g));
   });
@@ -1557,24 +1573,24 @@ function initScene(){
   const dia=mesh(new Geo().octa(1,1.45,W));
   devices.forEach(d=>{d.marker=item(dia,{mix:0.82});d.mcol=[0.5,0.55,0.62];});
   syncPending();
-  GONE.forEach(d=>{if(d.fx)d.fx.show=false;});
+  GONE.forEach(d=>{if(d.fx)d.fx.show=false;if(d.fx2)d.fx2.show=false;});
 }
 
 /* lumières réelles de la scène (segments) et halos */
 const P3=(x,y,z)=>[x,y,z];
 const LIGHTS=[
-  {dev:'led1',A:[0.2,1.36,5.86],B:[4.0,1.36,5.86],R:3.2,I:1.7},
-  {dev:'led1',A:[4.1,1.36,5.8],B:[4.1,1.36,4.05],R:2.6,I:1.5},
-  {dev:'led2',A:[0.2,1.36,7.1],B:[5.85,1.36,7.1],R:3.2,I:1.7},
+  {dev:'led2',A:[0.2,1.36,5.86],B:[4.0,1.36,5.86],R:3.2,I:1.7},
+  {dev:'led2',A:[4.1,1.36,5.8],B:[4.1,1.36,4.05],R:2.6,I:1.5},
+  {dev:'led1',A:[0.2,1.36,7.1],B:[5.85,1.36,7.1],R:3.2,I:1.7},
   {dev:'lamp',A:[3.74,1.32,10.72],B:[3.74,1.32,10.72],R:3.8,I:1.8},
   {dev:'tv',A:[0.5,0.9,8.55],B:[0.5,0.9,9.65],R:2.8,I:0.85},
   {dev:'ecran',A:[2.55,0.95,1.4],B:[2.55,0.95,1.9],R:1.5,I:0.55},
   {dev:'cuis2',A:[5.9,0.95,8.5],B:[5.9,0.95,11.3],R:1.9,I:1.4}
 ];
 const GLOWS=[
-  {dev:'led1',A:[0.1,1.42,5.86],B:[4.1,1.42,5.86],r:0.42,k:0.55},
-  {dev:'led1',A:[4.1,1.42,5.86],B:[4.1,1.42,4.0],r:0.42,k:0.55},
-  {dev:'led2',A:[0.1,1.42,7.1],B:[5.9,1.42,7.1],r:0.42,k:0.55},
+  {dev:'led2',A:[0.1,1.42,5.86],B:[4.1,1.42,5.86],r:0.42,k:0.55},
+  {dev:'led2',A:[4.1,1.42,5.86],B:[4.1,1.42,4.0],r:0.42,k:0.55},
+  {dev:'led1',A:[0.1,1.42,7.1],B:[5.9,1.42,7.1],r:0.42,k:0.55},
   {dev:'lamp',A:[3.74,1.46,10.72],B:[3.74,1.46,10.72],r:0.85,k:0.5},
   {dev:'tv',A:[0.27,0.88,8.6],B:[0.27,0.88,9.6],r:0.5,k:0.3},
   {dev:'ecran',A:[2.83,1.0,1.38],B:[2.83,1.0,1.92],r:0.38,k:0.2},
@@ -1583,9 +1599,10 @@ const GLOWS=[
 /* chaque groupe de spots éclaire la scène ; un équipement non relié reste simplement éteint */
 devices.forEach(d=>{
   if(!d.spots)return;
-  d.spots.forEach(p=>GLOWS.push({dev:d.id,A:P3(p[0],1.37,p[1]),B:P3(p[0],1.37,p[1]),r:0.5,k:0.45}));
+  const gy=d.pend?(d.pend.y0+d.pend.y1)/2:1.37,ly=d.pend?d.pend.y0:1.3;
+  d.spots.forEach(p=>GLOWS.push({dev:d.id,A:P3(p[0],gy,p[1]),B:P3(p[0],gy,p[1]),r:d.pend?0.6:0.5,k:0.45}));
   const a=d.spots[0],b=d.spots[d.spots.length-1];
-  LIGHTS.push({dev:d.id,A:P3(a[0],1.3,a[1]),B:P3(b[0],1.3,b[1]),R:d.spots.length>1?2.6:2.4,I:1.5});
+  LIGHTS.push({dev:d.id,A:P3(a[0],ly,a[1]),B:P3(b[0],ly,b[1]),R:d.spots.length>1?2.6:2.4,I:1.5});
 });
 if(LIGHTS.length>NL)LIGHTS.length=NL;
 const TVPAL={TV:['#6FA8FF','#BFD8FF','#8FE0D0'],Netflix:['#FF6B5E','#FFB08A','#C24A5A'],YouTube:['#FF8A73','#FFE0B0','#7FD6C0'],Console:['#9B7BFF','#5AD1FF','#FF8FD0']};
