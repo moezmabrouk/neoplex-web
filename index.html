@@ -290,6 +290,10 @@ body.notif .ndot,.ndot.new{display:block}
 .bar i{display:block;width:100%;min-height:2px;border-radius:6px 6px 2px 2px;background:var(--warm)}
 .tsg{display:block;width:100%;height:120px;margin:12px 0 6px}
 .tsg[hidden]{display:none}
+.wkg{display:block;width:100%;height:130px;margin:12px 0 4px}
+.wkg[hidden]{display:none}
+.wks{margin:0 0 4px;font-size:13px;font-weight:600}
+.wks small{display:block;font-weight:400;color:var(--ink-soft);font-size:11.5px}
 .wxfc{list-style:none;margin:14px -14px 0;padding:2px 14px 6px;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
 .wxfc::-webkit-scrollbar{display:none}
 .wxfc li{display:flex;flex-direction:column;align-items:center;gap:7px;flex:0 0 auto;min-width:clamp(60px,17.5vw,76px);padding:10px 8px;border:0;border-radius:16px;background:var(--track);color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums;scroll-snap-align:start}
@@ -2689,48 +2693,117 @@ function pillNameInput(v){
   });
 })();
 pillsRender();
-/* ---------- consommation réelle : moyenne sur 7 jours, depuis l'onglet Énergie de Home Assistant ---------- */
-const WATT_KEY='neoplex.watt',WATT_EVERY=3600000,DAYS=['dim','lun','mar','mer','jeu','ven','sam'];
+/* ---------- consommation réelle (Linky, statistique horaire en Wh) : jours, semaines ISO et comparaison à l'an dernier ---------- */
+const WATT_KEY='neoplex.watt',WATT_EVERY=1800000,WATT_ID='linky:21490737989109',DAYS=['dim','lun','mar','mer','jeu','ven','sam'];
+const WK_UP='#e5534b',WK_DN='#3fb27f',WK_NA='rgba(140,140,140,.75)';
 const watt={data:null,busy:false,err:''};
-try{const c=JSON.parse(localStorage.getItem(WATT_KEY)||'null');if(c&&c.t&&c.days)watt.data=c;}catch(_){}
+try{const c=JSON.parse(localStorage.getItem(WATT_KEY)||'null');if(c&&c.t&&c.days&&c.weeks)watt.data=c;}catch(_){}
+/* semaine ISO (lundi → dimanche) d'une date locale */
+function isoWeek(d){
+  const t=new Date(d.getFullYear(),d.getMonth(),d.getDate()+3-(d.getDay()+6)%7);
+  const y=t.getFullYear(),w1=new Date(y,0,4);
+  return{y,w:1+Math.round(((t-w1)/86400000-3+(w1.getDay()+6)%7)/7)};
+}
+const wkKey=(y,w)=>y+'-S'+String(w).padStart(2,'0');
+const isoWeeksIn=y=>isoWeek(new Date(y,11,28)).w;
+/* semaine décalée de n semaines (années gérées) */
+function wkShift(y,w,n){w+=n;while(w<1){y--;w+=isoWeeksIn(y);}while(w>isoWeeksIn(y)){w-=isoWeeksIn(y);y++;}return{y,w};}
+/* référence : moyenne des semaines S-1, S, S+1 de l'année précédente (seulement celles qui existent et ont des données) */
+function wattRef(weeks,cur){
+  const py=cur.y-1,nw=isoWeeksIn(py),parts=[];
+  [cur.w-1,cur.w,cur.w+1].forEach(w=>{if(w>=1&&w<=nw){const v=weeks[wkKey(py,w)];if(v!=null)parts.push({w,v});}});
+  if(!parts.length)return null;
+  return{kwh:parts.reduce((s,p)=>s+p.v,0)/parts.length,lbl:'('+parts.map(p=>'S'+p.w).join('+')+')/'+parts.length};
+}
+function wattCmp(){
+  const w=watt.data;if(!w||!w.weeks)return null;
+  const cur=isoWeek(new Date()),k=wkKey(cur.y,cur.w),now=w.weeks[k],ref=wattRef(w.weeks,cur);
+  const list=[];for(let i=-11;i<=0;i++){const s=wkShift(cur.y,cur.w,i);list.push({w:s.w,kwh:w.weeks[wkKey(s.y,s.w)]});}
+  const d=now!=null&&ref&&ref.kwh>0?(now-ref.kwh)/ref.kwh:null;
+  return{cur,now,ref,d,list,col:d==null?WK_NA:d<0?WK_DN:d>0?WK_UP:WK_NA};
+}
 function wattDone(){refreshChips();measure();if(ui.sel==='power')renderSheet();}
 function wattFetch(force){
   if(!ha.ready||watt.busy)return;
   if(!force&&watt.data&&Date.now()-watt.data.t<WATT_EVERY)return;
   watt.busy=true;watt.err='';
   const fail=m=>{watt.busy=false;watt.err=m;watt.data=null;try{localStorage.removeItem(WATT_KEY);}catch(_){}wattDone();};
-  haSend({type:'energy/get_prefs'},r=>{
-    const src=r.success&&r.result&&(r.result.energy_sources||[]).filter(x=>x.stat_energy_from)[0];
-    if(!src){fail(r.success?'aucune source d’énergie':haErrTxt(r));return;}
-    const id=src.stat_energy_from,now=Date.now();
-    haSend({type:'recorder/statistics_during_period',start_time:new Date(now-8*86400000).toISOString(),end_time:new Date(now).toISOString(),
-      statistic_ids:[id],period:'day',types:['sum']},r2=>{
+  const id=WATT_ID,now=Date.now();
+  haSend({type:'recorder/statistics_during_period',start_time:new Date(now-420*86400000).toISOString(),end_time:new Date(now).toISOString(),
+    statistic_ids:[id],period:'hour',types:['change']},r=>{
+    try{
       const ts=v=>typeof v==='number'?v:Date.parse(v);
-      const rows=(r2.success&&r2.result&&r2.result[id]||[]).filter(x=>x.sum!=null).sort((a,b)=>ts(a.start)-ts(b.start)).slice(-8);
-      if(rows.length<2){fail(r2.success?'pas assez de données':haErrTxt(r2));return;}
-      const a=rows[0],b=rows[rows.length-1],wh=b.sum-a.sum,h=(ts(b.start)-ts(a.start))/3600000;
-      if(!(h>0)||!(wh>=0)){fail('données incohérentes');return;}
-      const days=rows.slice(1).map((x,i)=>({t:ts(rows[i].start),kwh:Math.max(0,(x.sum-rows[i].sum)/1000)}));
-      watt.data={t:Date.now(),id,w:wh/h,kwhDay:wh/1000/(h/24),total:days.reduce((s,x)=>s+x.kwh,0),n:Math.round(h/24),days};
+      const rows=(r.success&&r.result&&r.result[id]||[]).filter(x=>x.change!=null&&isFinite(x.change)).map(x=>({t:ts(x.start),wh:Math.max(0,x.change)})).sort((a,b)=>a.t-b.t);
+      if(rows.length<24){fail(r.success?'pas assez de données':haErrTxt(r));return;}
+      /* agrégation locale : jour (somme des heures) et semaine ISO */
+      const byDay={},weeks={};
+      rows.forEach(x=>{
+        const d=new Date(x.t),dk=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(),iw=isoWeek(d),wk=wkKey(iw.y,iw.w);
+        byDay[dk]=(byDay[dk]||0)+x.wh/1000;weeks[wk]=(weeks[wk]||0)+x.wh/1000;
+      });
+      const days=Object.keys(byDay).map(Number).sort((a,b)=>a-b).slice(-7).map(t=>({t,kwh:byDay[t]}));
+      /* puissance moyenne sur les 7 derniers jours glissants */
+      const last=rows.filter(x=>x.t>=now-7*86400000),h=last.length,wh=last.reduce((s,x)=>s+x.wh,0);
+      if(!(h>0)){fail('données incohérentes');return;}
+      Object.keys(weeks).forEach(k=>{weeks[k]=Math.round(weeks[k]*1000)/1000;});
+      watt.data={t:Date.now(),id,w:wh/h,kwhDay:wh/1000/(h/24),total:days.reduce((s,x)=>s+x.kwh,0),n:days.length,days,weeks};
       watt.busy=false;
       try{localStorage.setItem(WATT_KEY,JSON.stringify(watt.data));}catch(_){}
       wattDone();
-    });
+    }catch(e){fail(String(e.message||e));}
   });
 }
 setInterval(()=>wattFetch(false),10*60000);
+function wattDraw(){
+  const cv=document.getElementById('wkg');if(!cv)return;
+  const c=wattCmp();
+  if(!c){cv.hidden=true;return;}
+  cv.hidden=false;
+  const W=cv.clientWidth,H=cv.clientHeight||130;
+  if(!W){requestAnimationFrame(()=>{if(cv.isConnected&&cv.clientWidth)wattDraw();});return;}
+  try{
+    const dpr=window.devicePixelRatio||1;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+    const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.documentElement),ink=cs.getPropertyValue('--ink').trim()||'#fff',soft=cs.getPropertyValue('--ink-soft').trim()||ink;
+    const L=c.list,n=L.length,pl=4,pr=4,pt=18,pb=18,ref=c.ref&&c.ref.kwh;
+    const hi=Math.max.apply(null,L.map(x=>x.kwh||0).concat([ref||0,0.001]))*1.08;
+    const slot=(W-pl-pr)/n,bw=Math.max(4,slot*.62),Y=v=>pt+(H-pt-pb)*(1-v/hi);
+    g.font='500 10.5px system-ui,sans-serif';g.textAlign='center';
+    L.forEach((x,i)=>{
+      const cx=pl+slot*(i+.5);
+      if(x.kwh!=null){
+        g.fillStyle=!ref?WK_NA:x.kwh>ref?WK_UP:WK_DN;
+        const y=Y(x.kwh);g.fillRect(cx-bw/2,y,bw,H-pb-y);
+        if(i===n-1){g.fillStyle=ink;g.textBaseline='bottom';g.fillText(fr(x.kwh),cx,y-3);}
+      }
+      if((n-1-i)%2===0){g.fillStyle=soft;g.textBaseline='bottom';g.fillText('S'+x.w,cx,H-2);}
+    });
+    if(ref){
+      const y=Math.round(Y(ref))+.5;
+      g.save();g.setLineDash([4,4]);g.strokeStyle=ink;g.globalAlpha=.75;g.lineWidth=1;
+      g.beginPath();g.moveTo(pl,y);g.lineTo(W-pr,y);g.stroke();g.restore();
+    }
+  }catch(_){cv.hidden=true;}
+}
 function powerHTML(){
   const w=watt.data;
-  let h='<div class="shd"><div class="ttl"><h2 id="sheetTitle">Consommation</h2><p>moyenne sur 7 jours</p></div>'+
+  let h='<div class="shd"><div class="ttl"><h2 id="sheetTitle">Consommation</h2><p>par semaine · comparée à l’an dernier</p></div>'+
     '<button class="x" id="sheetClose" aria-label="Fermer" data-act="close">×</button></div>';
   if(!w||!ha.cfg){
     return h+'<p class="note">Statistiques indisponibles'+(!ha.ready?' : Home Assistant n’est pas connecté.':watt.busy?' : chargement…':watt.err?' ('+esc(watt.err)+')':'')+'</p>'+
       '<button class="btn" id="wRetry" data-act="wretry">Réessayer</button>';
   }
+  const c=wattCmp();
+  if(c){
+    const pc=c.d==null?'— %':(c.d>0?'+':c.d<0?'−':'')+Math.round(Math.abs(c.d)*100)+' %';
+    h+='<canvas class="wkg" id="wkg" role="img" aria-label="Consommation des 12 dernières semaines"></canvas>'+
+      '<p class="wks" style="color:'+c.col+'">Semaine S'+c.cur.w+' · '+(c.now!=null?fr(c.now):'—')+' kWh · '+pc+' vs an dernier'+
+      '<small>'+(c.ref?'Réf. an dernier '+c.ref.lbl+' = '+fr(c.ref.kwh)+' kWh':'Réf. an dernier indisponible')+'</small></p>';
+  }
   const max=Math.max.apply(null,w.days.map(x=>x.kwh).concat([0.001]));
   return h+'<div class="big"><strong>'+Math.round(w.w)+' W</strong><span>'+fr(w.kwhDay)+' kWh/jour · '+fr(w.total)+' kWh sur '+((w.n||w.days.length)===7?'la semaine':(w.n||w.days.length)+' jours')+'</span></div>'+
     '<div class="bars" role="img" aria-label="Consommation par jour">'+w.days.map(x=>'<div class="bar" title="'+fr(x.kwh)+' kWh"><i style="height:calc((100% - 18px) * '+(x.kwh/max).toFixed(3)+')"></i><span>'+DAYS[new Date(x.t).getDay()]+'</span></div>').join('')+'</div>'+
-    '<p class="note">Source : onglet Énergie de Home Assistant (Linky)</p>';
+    '<p class="note">Source : compteur Linky (statistiques horaires Home Assistant)</p>';
 }
 /* températures : un thermomètre non relié ou hors ligne n'a pas de valeur connue */
 function tempTxt(d){
@@ -2988,6 +3061,7 @@ function renderSheet(){
   if(typed!=null){const n2=document.getElementById('cfgName');if(n2)n2.value=typed;}
   if(keep){const e=document.getElementById(keep);if(e){e.focus({preventScroll:true});if(e.type==='text'){const n=e.value.length;try{e.setSelectionRange(n,n);}catch(_){}}}}
   if(ui.sel==='temps')tsDraw();
+  if(ui.sel==='power')wattDraw();
   measure();
 }
 function setText(id,txt){const e=document.getElementById(id);if(e&&e.textContent!==txt)e.textContent=txt;}
