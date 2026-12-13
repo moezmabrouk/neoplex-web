@@ -100,7 +100,7 @@ button.chip.alert svg,button.chip.alert::after{color:#22110d}
 #chipLights.on svg{color:var(--warm)}
 .hint{margin:0;font-size:var(--u-fs-s);letter-spacing:.06em;color:var(--ink-soft);text-align:center;text-shadow:0 0 8px var(--halo);transition:opacity .6s}
 .hint.gone{opacity:0}
-.scenes{display:flex;gap:var(--u-gap);pointer-events:auto;flex-wrap:wrap;justify-content:center}
+.scenes{display:flex;gap:var(--u-gap);pointer-events:auto;flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;max-width:100%;scrollbar-width:none}
 .pill{min-height:var(--u-pill);padding:0 var(--u-pad);border-radius:999px;border:1px solid var(--panel-line);background:var(--panel);font-size:var(--u-fs-m);letter-spacing:.03em;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .pill[aria-pressed="true"]{background:var(--ink);color:var(--inv);border-color:transparent}
 
@@ -292,7 +292,7 @@ body.notif .ndot,.ndot.new{display:block}
 .tsg[hidden]{display:none}
 .wkg{display:block;width:100%;height:130px;margin:12px 0 4px}
 .wkg[hidden]{display:none}
-#chipPower{position:fixed;left:14px;bottom:78px;min-height:0;padding:6px 10px;gap:6px;border-radius:14px;background:var(--panel);border:1px solid var(--panel-line);font-size:var(--u-fs-m);white-space:nowrap}
+#chipPower{position:static;min-height:var(--u-pill);padding:0 8px;gap:6px;border-radius:14px;background:var(--panel);border:1px solid var(--panel-line);font-size:var(--u-fs-m);white-space:nowrap}
 #chipPower::after{content:none}
 #chipPower i{width:8px;height:8px;background:rgba(140,140,140,.75)}
 .wks{margin:0 0 4px;font-size:13px;font-weight:600}
@@ -323,7 +323,7 @@ body.notif .ndot,.ndot.new{display:block}
 @keyframes bootShine{from{transform:translateX(-130%)}to{transform:translateX(130%)}}
 @keyframes bootOut{from{opacity:1}to{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){.bootlogo{animation:none}.bootshine{display:none}}
-</style>
+.scenes::-webkit-scrollbar{display:none}</style>
 </head>
 <body>
 <div id="boot" aria-hidden="true"><div class="bootlogo"><img src="logo-intro.png" alt=""><div class="bootshine"><i></i></div></div></div>
@@ -365,12 +365,13 @@ body.notif .ndot,.ndot.new{display:block}
 <div class="dock" id="dock">
   <p class="hint" id="hint"></p>
   <nav class="scenes" aria-label="Lumières et scènes">
+     <button class="chip" id="chipPower" type="button" aria-label="Consommation" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></svg><span id="chipPowerTxt"></span><i></i></button>
     <button class="chip" id="chipLights" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.6 10.8c.6.5.9 1.1.9 1.8h5.4c0-.7.3-1.3.9-1.8A6 6 0 0 0 12 3z"/></svg><span>On lights ·</span><span id="chipLightsTxt"></span></button>
     <span id="pills"></span>
   </nav>
 </div>
 
-<button class="chip" id="chipPower" type="button" aria-label="Consommation" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></svg><span id="chipPowerTxt"></span><i></i></button>
+
 <section class="sheet" id="sheet" role="dialog" aria-labelledby="sheetTitle"><div id="sheetBody"></div></section>
 <p class="sr" id="live" aria-live="polite"></p>
 <div class="dlg" id="haSetup" role="dialog" aria-modal="true" aria-labelledby="haSetupTtl" hidden><form id="haForm" autocomplete="off" novalidate>
