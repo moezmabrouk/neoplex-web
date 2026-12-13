@@ -292,6 +292,9 @@ body.notif .ndot,.ndot.new{display:block}
 .tsg[hidden]{display:none}
 .wkg{display:block;width:100%;height:130px;margin:12px 0 4px}
 .wkg[hidden]{display:none}
+#chipPower{position:fixed;left:14px;bottom:78px;min-height:0;padding:6px 10px;gap:6px;border-radius:14px;background:var(--panel);border:1px solid var(--panel-line);font-size:var(--u-fs-m);white-space:nowrap}
+#chipPower::after{content:none}
+#chipPower i{width:8px;height:8px;background:rgba(140,140,140,.75)}
 .wks{margin:0 0 4px;font-size:13px;font-weight:600}
 .wks small{display:block;font-weight:400;color:var(--ink-soft);font-size:11.5px}
 .wxfc{list-style:none;margin:14px -14px 0;padding:2px 14px 6px;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
@@ -307,7 +310,7 @@ body.notif .ndot,.ndot.new{display:block}
 .sheet .lnk{display:block;margin-top:10px;background:none;border:0;padding:6px 0;font-size:12.5px;color:var(--ink-soft);text-decoration:underline}
 #nogl{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
 #nogl[hidden]{display:none}
-@media (max-width:380px){.brandsub{letter-spacing:.1em}.chips{gap:4px}.chip{gap:5px}#chipPower i,button.chip::after{display:none}}
+@media (max-width:380px){.brandsub{letter-spacing:.1em}.chips{gap:4px}.chip{gap:5px}button.chip::after{display:none}}
 @media (prefers-reduced-motion:reduce){.sheet,.sheet.open,.sw::after,.dock,.hint{transition:none}body.alarm #siren,button.chip.alert,.ib.alert,.wxa .crit svg{animation:none}}
 /* écran d'accueil : la sortie est en CSS, elle a lieu même si le script principal échoue */
 #boot{position:fixed;inset:0;background:#0A0A0B;z-index:9999;display:grid;place-items:center;animation:bootOut .55s ease 2.6s both}
@@ -350,7 +353,6 @@ body.notif .ndot,.ndot.new{display:block}
     <button class="ib" id="btnList" aria-label="Configuration des équipements"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg><i class="ndot"></i></button>
   </div>
   <div class="chips" role="group" aria-label="État de l'appartement">
-    <button class="chip" id="chipPower" type="button" aria-label="Consommation moyenne sur 7 jours" hidden><i></i><span id="chipPowerTxt"></span></button>
     <span class="chip" id="chipHa"><i></i><span id="chipHaTxt"></span></span>
   </div>
   <div class="io" role="group" aria-label="Températures intérieure et extérieure">
@@ -368,6 +370,7 @@ body.notif .ndot,.ndot.new{display:block}
   </nav>
 </div>
 
+<button class="chip" id="chipPower" type="button" aria-label="Consommation" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></svg><span id="chipPowerTxt"></span><i></i></button>
 <section class="sheet" id="sheet" role="dialog" aria-labelledby="sheetTitle"><div id="sheetBody"></div></section>
 <p class="sr" id="live" aria-live="polite"></p>
 <div class="dlg" id="haSetup" role="dialog" aria-modal="true" aria-labelledby="haSetupTtl" hidden><form id="haForm" autocomplete="off" novalidate>
@@ -432,11 +435,11 @@ function motion(id,name,room,entity,mark,hit,ring,ago,batt){return{id,kind:'moti
 function rad(id,name,room,zone,mark,hits,target){return{id,kind:'radiator',masc:true,name,room,zone,entity:'climate.'+id.replace('rad_','radiateur_'),mark,hits,s:{on:true,target}};}
 const devices=[
   /* salle à manger */
-  {id:'led1',kind:'light',caps:'rgb',name:'LED 1',room:'Salle à manger',entity:'light.led_2',watts:18,
-   mark:[2.9,1.84,7.1],hits:pts([0.5,1.42,7.1],[5.6,1.42,7.1],8),
+  {id:'led1',kind:'light',caps:'rgb',name:'LED 1',room:'Salle à manger',entity:'light.led_1',watts:18,
+   mark:[2.9,2.94,7.1],hits:pts([0.5,2.52,7.1],[5.6,2.52,7.1],8),
    s:{on:true,bri:85,rgb:[70,224,208]}},
-  {id:'led2',kind:'light',caps:'rgb',name:'LED 2',room:'Salle à manger',entity:'light.led_1',watts:22,
-   mark:[1.4,1.84,5.86],hits:pts([0.5,1.42,5.86],[3.9,1.42,5.86],6).concat(pts([4.1,1.42,5.5],[4.1,1.42,4.2],3)),
+  {id:'led2',kind:'light',caps:'rgb',name:'LED 2',room:'Salle à manger',entity:'light.led_2',watts:22,
+   mark:[1.4,2.94,5.86],hits:pts([0.5,2.52,5.86],[3.9,2.52,5.86],6).concat(pts([4.1,2.52,5.5],[4.1,2.52,4.2],3)),
    s:{on:true,bri:70,rgb:[255,143,176]}},
   {id:'sam',kind:'light',caps:'onoff',name:'Lumières salle à manger',room:'Salle à manger',entity:'switch.s1_l2',watts:15,
    spots:[[0.88,6.465],[1.43,6.465],[1.98,6.465]],pend:{y0:0.97,y1:1.31,rail:[0.68,2.18,6.405,6.525,2.52,2.56],drop:[1.36,1.30,1.36]},
@@ -1504,8 +1507,8 @@ function initScene(){
   Object.keys(sta.fl||{}).forEach(k=>item(mesh(sta.fl[k]),{pat:+k}));   /* sols à motif */
   const W=[1,1,1],GREY=hex('#9AA3AB');
   /* luminaires */
-  byId.led2.fx=item(mesh(new Geo().box(0.06,1.39,5.83,4.13,1.45,5.89,GREY).box(4.07,1.39,3.96,4.13,1.45,5.83,GREY)));
-  byId.led1.fx=item(mesh(new Geo().box(0.06,1.39,7.07,5.94,1.45,7.13,GREY)));
+  byId.led2.fx=item(mesh(new Geo().box(0.06,2.49,5.83,4.13,2.55,5.89,GREY).box(4.07,2.49,3.96,4.13,2.55,5.83,GREY)));
+  byId.led1.fx=item(mesh(new Geo().box(0.06,2.49,7.07,5.94,2.55,7.13,GREY)));
   byId.cuis2.fx=item(mesh(new Geo().box(5.97,H,8.45,6.03,H+0.06,11.36,GREY)));
   byId.lamp.fx=item(mesh(new Geo().prism(3.74,10.72,1.3,1.6,0.21,0.14,12,hex('#F3E7D6'))));
   devices.forEach(d=>{
@@ -1581,18 +1584,18 @@ function initScene(){
 /* lumières réelles de la scène (segments) et halos */
 const P3=(x,y,z)=>[x,y,z];
 const LIGHTS=[
-  {dev:'led2',A:[0.2,1.36,5.86],B:[4.0,1.36,5.86],R:3.2,I:1.7},
-  {dev:'led2',A:[4.1,1.36,5.8],B:[4.1,1.36,4.05],R:2.6,I:1.5},
-  {dev:'led1',A:[0.2,1.36,7.1],B:[5.85,1.36,7.1],R:3.2,I:1.7},
+  {dev:'led2',A:[0.2,2.46,5.86],B:[4.0,2.46,5.86],R:3.2,I:1.7},
+  {dev:'led2',A:[4.1,2.46,5.8],B:[4.1,2.46,4.05],R:2.6,I:1.5},
+  {dev:'led1',A:[0.2,2.46,7.1],B:[5.85,2.46,7.1],R:3.2,I:1.7},
   {dev:'lamp',A:[3.74,1.32,10.72],B:[3.74,1.32,10.72],R:3.8,I:1.8},
   {dev:'tv',A:[0.5,0.9,8.55],B:[0.5,0.9,9.65],R:2.8,I:0.85},
   {dev:'ecran',A:[2.55,0.95,1.4],B:[2.55,0.95,1.9],R:1.5,I:0.55},
   {dev:'cuis2',A:[5.9,0.95,8.5],B:[5.9,0.95,11.3],R:1.9,I:1.4}
 ];
 const GLOWS=[
-  {dev:'led2',A:[0.1,1.42,5.86],B:[4.1,1.42,5.86],r:0.42,k:0.55},
-  {dev:'led2',A:[4.1,1.42,5.86],B:[4.1,1.42,4.0],r:0.42,k:0.55},
-  {dev:'led1',A:[0.1,1.42,7.1],B:[5.9,1.42,7.1],r:0.42,k:0.55},
+  {dev:'led2',A:[0.1,2.52,5.86],B:[4.1,2.52,5.86],r:0.42,k:0.55},
+  {dev:'led2',A:[4.1,2.52,5.86],B:[4.1,2.52,4.0],r:0.42,k:0.55},
+  {dev:'led1',A:[0.1,2.52,7.1],B:[5.9,2.52,7.1],r:0.42,k:0.55},
   {dev:'lamp',A:[3.74,1.46,10.72],B:[3.74,1.46,10.72],r:0.85,k:0.5},
   {dev:'tv',A:[0.27,0.88,8.6],B:[0.27,0.88,9.6],r:0.5,k:0.3},
   {dev:'ecran',A:[2.83,1.0,1.38],B:[2.83,1.0,1.92],r:0.38,k:0.2},
@@ -2737,7 +2740,7 @@ function wattRef(weeks,cur){
 function wattCmp(){
   const w=watt.data;if(!w||!w.weeks)return null;
   const cur=isoWeek(new Date()),k=wkKey(cur.y,cur.w),now=w.weeks[k],ref=wattRef(w.weeks,cur);
-  const list=[];for(let i=-11;i<=0;i++){const s=wkShift(cur.y,cur.w,i);list.push({w:s.w,kwh:w.weeks[wkKey(s.y,s.w)]});}
+  const list=[];for(let i=-9;i<=0;i++){const s=wkShift(cur.y,cur.w,i),r=wattRef(w.weeks,s);list.push({w:s.w,kwh:w.weeks[wkKey(s.y,s.w)],ref:r&&r.kwh>0?r.kwh:null});}
   const d=now!=null&&ref&&ref.kwh>0?(now-ref.kwh)/ref.kwh:null;
   return{cur,now,ref,d,list,col:d==null?WK_NA:d<0?WK_DN:d>0?WK_UP:WK_NA};
 }
@@ -2784,24 +2787,27 @@ function wattDraw(){
     const dpr=window.devicePixelRatio||1;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
     const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
     const cs=getComputedStyle(document.documentElement),ink=cs.getPropertyValue('--ink').trim()||'#fff',soft=cs.getPropertyValue('--ink-soft').trim()||ink;
-    const L=c.list,n=L.length,pl=4,pr=4,pt=18,pb=18,ref=c.ref&&c.ref.kwh;
-    const hi=Math.max.apply(null,L.map(x=>x.kwh||0).concat([ref||0,0.001]))*1.08;
+    const L=c.list,n=L.length,pl=4,pr=4,pt=18,pb=18;
+    const hi=Math.max.apply(null,L.map(x=>Math.max(x.kwh||0,x.ref||0)).concat([0.001]))*1.08;
     const slot=(W-pl-pr)/n,bw=Math.max(4,slot*.62),Y=v=>pt+(H-pt-pb)*(1-v/hi);
     g.font='500 10.5px system-ui,sans-serif';g.textAlign='center';
     L.forEach((x,i)=>{
       const cx=pl+slot*(i+.5);
       if(x.kwh!=null){
-        g.fillStyle=!ref?WK_NA:x.kwh>ref?WK_UP:WK_DN;
+        g.fillStyle=!x.ref?WK_NA:x.kwh>x.ref?WK_UP:x.kwh<x.ref?WK_DN:WK_NA;
         const y=Y(x.kwh);g.fillRect(cx-bw/2,y,bw,H-pb-y);
         if(i===n-1){g.fillStyle=ink;g.textBaseline='bottom';g.fillText(fr(x.kwh),cx,y-3);}
       }
       if((n-1-i)%2===0){g.fillStyle=soft;g.textBaseline='bottom';g.fillText('S'+x.w,cx,H-2);}
     });
-    if(ref){
-      const y=Math.round(Y(ref))+.5;
-      g.save();g.setLineDash([4,4]);g.strokeStyle=ink;g.globalAlpha=.75;g.lineWidth=1;
-      g.beginPath();g.moveTo(pl,y);g.lineTo(W-pr,y);g.stroke();g.restore();
-    }
+    /* référence de chaque semaine : petit trait pointillé horizontal */
+    g.save();g.setLineDash([3,3]);g.strokeStyle=ink;g.globalAlpha=.8;g.lineWidth=1.5;
+    L.forEach((x,i)=>{
+      if(!x.ref)return;
+      const cx=pl+slot*(i+.5),y=Math.round(Y(x.ref))+.5,hw=Math.min(slot/2,bw/2+3);
+      g.beginPath();g.moveTo(cx-hw,y);g.lineTo(cx+hw,y);g.stroke();
+    });
+    g.restore();
   }catch(_){cv.hidden=true;}
 }
 function powerHTML(){
@@ -2815,14 +2821,11 @@ function powerHTML(){
   const c=wattCmp();
   if(c){
     const pc=c.d==null?'— %':(c.d>0?'+':c.d<0?'−':'')+Math.round(Math.abs(c.d)*100)+' %';
-    h+='<canvas class="wkg" id="wkg" role="img" aria-label="Consommation des 12 dernières semaines"></canvas>'+
+    h+='<canvas class="wkg" id="wkg" role="img" aria-label="Consommation des 10 dernières semaines"></canvas>'+
       '<p class="wks" style="color:'+c.col+'">Semaine S'+c.cur.w+' · '+(c.now!=null?fr(c.now):'—')+' kWh · '+pc+' vs an dernier'+
       '<small>'+(c.ref?'Réf. an dernier '+c.ref.lbl+' = '+fr(c.ref.kwh)+' kWh':'Réf. an dernier indisponible')+'</small></p>';
   }
-  const max=Math.max.apply(null,w.days.map(x=>x.kwh).concat([0.001]));
-  return h+'<div class="big"><strong>'+Math.round(w.w)+' W</strong><span>'+fr(w.kwhDay)+' kWh/jour · '+fr(w.total)+' kWh sur '+((w.n||w.days.length)===7?'la semaine':(w.n||w.days.length)+' jours')+'</span></div>'+
-    '<div class="bars" role="img" aria-label="Consommation par jour">'+w.days.map(x=>'<div class="bar" title="'+fr(x.kwh)+' kWh"><i style="height:calc((100% - 18px) * '+(x.kwh/max).toFixed(3)+')"></i><span>'+DAYS[new Date(x.t).getDay()]+'</span></div>').join('')+'</div>'+
-    '<p class="note">Source : compteur Linky (statistiques horaires Home Assistant)</p>';
+  return h+'<p class="note">Source : compteur Linky (statistiques horaires Home Assistant)</p>';
 }
 /* températures : un thermomètre non relié ou hors ligne n'a pas de valeur connue */
 function tempTxt(d){
@@ -3161,7 +3164,7 @@ function refreshChips(){
   $('#chipAlarm').setAttribute('aria-label','Alarme : '+AL[st].toLowerCase()+'. Ouvrir les réglages de l’alarme');
   chip('chipTemp',heating(byId.rad_salon)?'on':'',fr(air.salon)+' °C');
   $('#chipTemp').setAttribute('aria-label','Température du salon : '+fr(air.salon)+' °C. Ouvrir la liste des températures');
-  if(pw)chip('chipPower','',pw);
+  if(pw){chip('chipPower','',pw);const c=ha.cfg?wattCmp():null;$('#chipPower i').style.background=c?c.col:WK_NA;}
   wxChip();
   ioTint();
   notifRefresh();
