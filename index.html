@@ -285,6 +285,7 @@ body.notif .ndot,.ndot.new{display:block}
 /* téléphone : On lights et les scènes tiennent sur une ligne */
 @media (max-width:420px){#chipLights{gap:4px}}
 .pill.bound::after{content:"";display:inline-block;width:4px;height:4px;margin-left:6px;border-radius:50%;background:currentColor;vertical-align:middle;opacity:.7}
+.pill.bound[aria-pressed="true"]::after{content:none}
 .bars{display:flex;align-items:flex-end;gap:8px;height:130px;margin-top:18px}
 .bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;font-size:11px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
 .bar i{display:block;width:100%;min-height:2px;border-radius:6px 6px 2px 2px;background:var(--warm)}
@@ -1091,14 +1092,7 @@ function simulate(d){
 const SPOTS=['entree','couloir','cuis1'];
 const off=ids=>ids.forEach(k=>hub('light','turn_off',byId[k],null,1));
 const SCENES={
-  cine(){
-    hub('light','turn_on',byId.led1,{brightness_pct:22,rgb_color:[90,110,255]},1);
-    hub('light','turn_on',byId.led2,{brightness_pct:14,rgb_color:[169,139,255]},1);
-    off(['lamp','cuis2'].concat(SPOTS));
-    hub('media_player','select_source',byId.tv,{source:'Netflix'},1);
-    hub('media_player','media_play',byId.arc,null,1);
-    hub('media_player','media_pause',byId.era,null,1);
-  },
+  cine(){sceneSnapOn('scene.cinema');},
   detente(){
     hub('light','turn_on',byId.led1,{brightness_pct:55,rgb_color:[255,170,60]},1);
     hub('light','turn_on',byId.led2,{brightness_pct:45,rgb_color:[255,116,96]},1);
@@ -1110,6 +1104,18 @@ const SCENES={
     hub('media_player','media_play',byId.era,null,1);
   }
 };
+/* mémorise l'état des entités de la scène dans scene.avant_mode, puis applique la scène */
+function sceneSnapOn(e){
+  const st=ha.states[e],ents=st&&st.attributes&&Array.isArray(st.attributes.entity_id)?st.attributes.entity_id:[];
+  const go=()=>haCall('scene','turn_on',{entity_id:e},r=>{if(r&&!r.success)haFlash('Scène refusée : '+haErrTxt(r));else if(e==='scene.cinema')haCall('automation','turn_off',{entity_id:'automation.luminaire_cuisine'});});
+  if(!ents.length){go();return;}
+  haCall('scene','create',{scene_id:'avant_mode',snapshot_entities:ents},()=>go());
+}
+/* second appui : restaure l'état d'avant si mémorisé, sinon simple désactivation visuelle */
+function sceneRestore(){   haCall('automation','turn_on',{entity_id:'automation.luminaire_cuisine'});
+  if(ha.states['scene.avant_mode'])haCall('scene','turn_on',{entity_id:'scene.avant_mode'},r=>{if(r&&!r.success)haFlash('Retour refusé : '+haErrTxt(r));});
+  setScene(null);
+}
 function setScene(id){
   ui.scene=id;
   document.querySelectorAll('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scene===id)));
@@ -2630,8 +2636,9 @@ function scnOpen(k){
 function pillRun(i){
   const p=pills[i];if(!p)return;
   const e=scnBound(p);
+  if(ui.scene===p.id&&(e||p.builtin)){sceneRestore();$('#live').textContent=p.label+' désactivé · état d’avant';refreshUI(false);return;}
   if(e){
-    haCall('scene','turn_on',{entity_id:e},r=>{if(r&&!r.success)haFlash('Scène refusée : '+haErrTxt(r));});
+    sceneSnapOn(e);
     setScene(p.id);$('#live').textContent=p.label+' : '+scnName(e);
   }else if(p.builtin){
     SCENES[p.builtin]();setScene(p.id);$('#live').textContent='Scène '+p.label+' activée';
