@@ -1093,17 +1093,7 @@ const SPOTS=['entree','couloir','cuis1'];
 const off=ids=>ids.forEach(k=>hub('light','turn_off',byId[k],null,1));
 const SCENES={
   cine(){sceneSnapOn('scene.cinema');},
-  detente(){
-    hub('light','turn_on',byId.led1,{brightness_pct:55,rgb_color:[255,170,60]},1);
-    hub('light','turn_on',byId.led2,{brightness_pct:45,rgb_color:[255,116,96]},1);
-    hub('light','turn_on',byId.lamp,{brightness_pct:50,rgb_color:WARM},1);
-    hub('light','turn_on',byId.cuis2,{brightness_pct:40,rgb_color:WARM},1);
-    off(SPOTS);
-    hub('media_player','turn_off',byId.tv,null,1);
-    hub('media_player','media_pause',byId.arc,null,1);
-    hub('media_player','media_play',byId.era,null,1);
-  }
-};
+  detente(){sceneSnapOn('scene.chill');}};
 /* mémorise l'état des entités de la scène dans scene.avant_mode, puis applique la scène */
 function sceneSnapOn(e){
   const st=ha.states[e],ents=st&&st.attributes&&Array.isArray(st.attributes.entity_id)?st.attributes.entity_id:[];
