@@ -284,7 +284,7 @@ body.notif .ndot,.ndot.new{display:block}
 .pill.add{padding:9px 13px}
 /* téléphone : On lights et les scènes tiennent sur une ligne */
 @media (max-width:420px){#chipLights{gap:4px}}
-.pill.bound::after{content:"";display:inline-block;width:4px;height:4px;margin-left:6px;border-radius:50%;background:currentColor;vertical-align:middle;opacity:.7}
+/* pas de marqueur sur les pastilles de mode */
 .pill.bound[aria-pressed="true"]::after{content:none}
 .bars{display:flex;align-items:flex-end;gap:8px;height:130px;margin-top:18px}
 .bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;font-size:11px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
