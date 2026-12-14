@@ -1107,12 +1107,12 @@ const SCENES={
 /* mémorise l'état des entités de la scène dans scene.avant_mode, puis applique la scène */
 function sceneSnapOn(e){
   const st=ha.states[e],ents=st&&st.attributes&&Array.isArray(st.attributes.entity_id)?st.attributes.entity_id:[];
-  const go=()=>haCall('scene','turn_on',{entity_id:e},r=>{if(r&&!r.success)haFlash('Scène refusée : '+haErrTxt(r));else if(e==='scene.cinema')haCall('automation','turn_off',{entity_id:'automation.luminaire_cuisine'});});
+  const go=()=>haCall('scene','turn_on',{entity_id:e},r=>{if(r&&!r.success)haFlash('Scène refusée : '+haErrTxt(r));});
   if(!ents.length){go();return;}
   haCall('scene','create',{scene_id:'avant_mode',snapshot_entities:ents},()=>go());
 }
 /* second appui : restaure l'état d'avant si mémorisé, sinon simple désactivation visuelle */
-function sceneRestore(){   haCall('automation','turn_on',{entity_id:'automation.luminaire_cuisine'});
+function sceneRestore(){
   if(ha.states['scene.avant_mode'])haCall('scene','turn_on',{entity_id:'scene.avant_mode'},r=>{if(r&&!r.success)haFlash('Retour refusé : '+haErrTxt(r));});
   setScene(null);
 }
